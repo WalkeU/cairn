@@ -1,0 +1,10 @@
+# Changelog
+
+[Unreleased]
+
+- 2026-12-04 - First public release: per-project keyed tickets, a Kanban board across all projects with URL filters and a git-release flow (Todo, Working, Blocked, Test, Ready, Done), Backlog and Archive tabs, handoff notes and an activity log per project, a general project for cross-repo work, moving tickets between projects, P1-P4 priorities, optional tags
+- 2026-12-04 - MCP endpoint with 14 tools; agents identify the project by its git remote
+- 2026-12-04 - Built-in optional auth (sessions with CSRF, revocable API tokens, admin CLI), no third-party auth packages
+- 2026-12-04 - English and Hungarian UI, light and dark theme, keyboard shortcuts and a Ctrl+K palette
+- 2026-12-04 - Single Docker container running as an unprivileged user, SQLite storage, /healthz, graceful shutdown; demo data script; docs
+- 2026-12-04 release v1.0.0

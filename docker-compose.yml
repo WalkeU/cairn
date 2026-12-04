@@ -1,0 +1,20 @@
+services:
+  cairn:
+    build: .
+    image: cairn:local
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      # Inside the container the app always listens on 3000; PORT in .env only sets the host port.
+      PORT: "3000"
+    ports:
+      # Loopback by default. Set BIND to a LAN or VPN (e.g. Tailscale) address to reach it from other devices.
+      - "${BIND:-127.0.0.1}:${PORT:-3000}:3000"
+    volumes:
+      - data:/app/data
+    stop_grace_period: 15s
+
+volumes:
+  data:

@@ -1,0 +1,43 @@
+// Server error codes (`{ "error": "<code>" }` in API answers), see errorMessage() in ../index.tsx.
+export const errors = {
+  unexpected: "Something went wrong. Please try again.",
+  saveFailed: "Could not save.",
+  too_many_attempts_seconds: { one: "Too many attempts. Try again in {count} second.", other: "Too many attempts. Try again in {count} seconds." },
+  too_many_attempts_minutes: { one: "Too many attempts. Try again in {count} minute.", other: "Too many attempts. Try again in {count} minutes." },
+
+  // auth
+  invalid_credentials: "Wrong username or password.",
+  invalid_setup_code: "Wrong setup code. You can find it in the server log.",
+  already_set_up: "The account already exists. Please sign in.",
+  password_too_short: "The password must be at least 12 characters.",
+  password_too_long: "The password can be at most 256 characters.",
+  password_same_as_username: "The password cannot be the same as the username.",
+  invalid_current_password: "The current password is wrong.",
+  invalid_input: "Missing or invalid data.",
+  invalid_json: "Missing or invalid data.",
+  cross_site_blocked: "Security check failed. Reload the page.",
+  invalid_csrf_token: "Security check failed. Reload the page.",
+  not_authenticated: "Your session has expired. Please sign in again.",
+  session_required: "This needs a browser session.",
+  auth_disabled: "Sign-in is switched off on this server.",
+  not_found: "Not found.",
+  internal_error: "Server error. Please try again.",
+
+  // tickets and projects
+  confirm_required: "Deleting needs confirmation.",
+  general_project: "This is the general project: it cannot be archived, deleted or tied to a git remote.",
+  invalid_key: "The key is 2-16 characters, A-Z and 0-9, starting with a letter.",
+  key_taken: "A project with this key already exists.",
+  invalid_remote: "Not a valid git remote.",
+  remote_taken: "This git remote already belongs to another project.",
+  name_taken: "A tag with this name already exists.",
+  nested_subtasks: "A subtask cannot have subtasks.",
+  no_target: "A ticket or a project is required.",
+  parent_other_project: "The parent ticket is in another project.",
+  parent_self: "A ticket cannot be its own parent.",
+  project_archived: "The project is archived.",
+  project_not_found: "No such project.",
+  same_project: "The ticket is already in that project.",
+  tags_disabled: "Tags are switched off (Settings > Board).",
+  ticket_not_found: "No such ticket.",
+} as const;

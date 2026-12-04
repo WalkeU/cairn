@@ -1,0 +1,208 @@
+@import url("https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap");
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Theme tokens ("Jelzőfény": neutral zinc, trail-blaze orange, dark top bar).
+   Every color, font, radius and shadow in the UI comes from here; tag and
+   project colors are user data and stay hex. Colors are RGB triplets so
+   Tailwind can add alpha. A new theme is one more block like these. */
+:root {
+  color-scheme: light;
+  --ink-950: 24 24 27;
+  --ink-900: 39 39 42;
+  --ink-700: 82 82 91;
+  --ink-500: 113 113 122;
+  --ink-300: 212 212 216;
+  --ink-100: 240 240 242;
+  --ink-50: 250 250 250;
+  --surface: 255 255 255;
+  /* Always near-black, in both themes: modal scrims. */
+  --night: 24 24 27;
+  --brand-600: 200 85 35;
+  --brand-500: 230 102 45;
+  --brand-400: 245 130 75;
+  --brand-100: 254 236 226;
+  /* Structural accent for "this is a subtask" cues, deliberately not the brand. */
+  --subtask-600: 122 47 84;
+  --subtask-500: 193 91 140;
+  --subtask-100: 250 234 242;
+  --danger: 220 60 60;
+  --danger-text: 185 40 40;
+  --warning: 234 160 30;
+  --urgent: 220 50 50;
+  --on-accent: 255 255 255;
+  /* Primary buttons, active navigation and the top bar. */
+  --primary: 230 102 45;
+  --primary-hover: 200 85 35;
+  --on-primary: 255 255 255;
+  --nav-active-bg: 230 102 45;
+  --nav-active-text: 255 255 255;
+  --header-bg: 24 24 27;
+  --st-backlog: 161 161 170;
+  --st-todo: 100 116 139;
+  --st-working: 234 160 30;
+  --st-blocked: 220 60 60;
+  --st-test: 139 92 246;
+  --st-ready: 14 150 170;
+  --st-done: 22 163 74;
+  --st-dropped: 113 113 122;
+  --prio-1: 220 50 50;
+  --prio-2: 234 120 40;
+  --prio-3: 140 140 150;
+  --prio-4: 190 190 198;
+  --act-created: 161 161 170;
+  --act-status: 100 116 139;
+  --act-note: 14 150 170;
+  --act-session: 22 163 74;
+  --act-decision: 234 160 30;
+  --act-commit: 139 92 246;
+  --act-handoff: 219 80 140;
+  --shadow: 24 24 27;
+  --glow-1: 230 102 45;
+  --glow-2: 240 180 60;
+  --font-sans: "Plus Jakarta Sans", "Segoe UI", sans-serif;
+  --font-display: "Space Grotesk", "Segoe UI", sans-serif;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+  --radius-2xl: 1.375rem;
+}
+
+.dark {
+  color-scheme: dark;
+  --ink-950: 244 244 245;
+  --ink-900: 228 228 231;
+  --ink-700: 170 170 178;
+  --ink-500: 140 140 150;
+  --ink-300: 63 63 70;
+  --ink-100: 39 39 42;
+  --ink-50: 9 9 11;
+  --surface: 24 24 27;
+  --brand-600: 230 102 45;
+  --brand-500: 245 120 60;
+  --brand-400: 250 150 95;
+  --brand-100: 60 34 22;
+  --subtask-600: 224 150 189;
+  --subtask-500: 203 110 155;
+  --subtask-100: 46 30 40;
+  --danger-text: 245 130 120;
+  --primary: 245 120 60;
+  --primary-hover: 250 150 95;
+  --on-primary: 24 24 27;
+  --header-bg: 9 9 11;
+  --shadow: 0 0 0;
+}
+
+/* The top bar is always dark: re-map the neutrals inside it. */
+.app-header {
+  --ink-950: 244 244 245;
+  --ink-900: 228 228 231;
+  --ink-700: 190 190 198;
+  --ink-500: 161 161 170;
+  --ink-300: 82 82 91;
+  --ink-100: 50 50 56;
+  --surface: 39 39 42;
+  border-color: rgb(39 39 42);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  @apply bg-ink-50 text-ink-900 antialiased;
+  font-family: var(--font-sans);
+  background-image: radial-gradient(circle at 12% 8%, rgb(var(--glow-1) / 0.05), transparent 40%),
+    radial-gradient(circle at 85% 92%, rgb(var(--glow-2) / 0.05), transparent 45%);
+  background-attachment: fixed;
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+::selection {
+  background: rgb(var(--brand-500) / 0.22);
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(var(--ink-300)) transparent;
+}
+*::-webkit-scrollbar {
+  height: 8px;
+  width: 8px;
+}
+*::-webkit-scrollbar-thumb {
+  background: rgb(var(--ink-300));
+  border-radius: 8px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.animate-rise-in {
+  animation: rise-in 0.32s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+.animate-panel-in {
+  animation: panel-in 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.animate-fade-in {
+  animation: fade-in 0.18s ease-out both;
+}
+
+/* Freshly created task: a brief brand-colored ring pulse so the eye finds it
+   after the board scrolls there. Box-shadow only, dnd-kit owns transform. */
+@keyframes task-flash {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgb(var(--brand-400) / 0);
+  }
+  25%,
+  65% {
+    box-shadow: 0 0 0 3px rgb(var(--brand-400) / 0.75);
+  }
+}
+.animate-task-flash {
+  animation: task-flash 1.6s ease-in-out 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-task-flash {
+    animation: none;
+    box-shadow: 0 0 0 3px rgb(var(--brand-400) / 0.75);
+  }
+}

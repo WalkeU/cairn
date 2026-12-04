@@ -1,0 +1,42 @@
+// Project modal and the project page.
+export const project = {
+  // ProjectModal
+  settingsTitle: "{key} settings",
+  newProject: "New project",
+  checkFields: "Check the fields: the key is 2-16 characters (A-Z, 0-9), the name is required.",
+  key: "Key (ticket prefix)",
+  keyHint: "Tickets: {key}-0001. Cannot be changed later.",
+  keyFallback: "KEY",
+  name: "Name",
+  remotes: "Git remotes",
+  remotesHint:
+    "One per line (https, ssh or short owner/repo). Agents use it to recognize the project on any machine, folder or worktree (git remote get-url origin).",
+  description: "Description",
+  color: "Color",
+
+  // ProjectPage
+  notFound: "No such project: {key}.",
+  handoffSaved: "Handoff note saved",
+  nextTicket: "next ticket: {key}",
+  archived: "ARCHIVED",
+  generalHintBefore: "General project: agents reach it as project",
+  generalHintAfter: ", and its open tickets show up in the status of every repo.",
+  noRemote: "No git remote: agents can only find it by its key.",
+  board: "Board",
+  settings: "Settings",
+  restore: "Restore",
+  archive: "Archive",
+  newTicketHere: "+ Ticket here",
+  handoff: "Handoff",
+  handoffSubtitle: "where I left off, what's next",
+  handoffPlaceholder: "What I did:\nWhere I stopped:\nNext step:\nWatch out for:",
+  saveShortcut: "Save (Ctrl+Enter)",
+  handoffEmpty: "Empty so far. Write it at the end of a session, or ask Claude (set_handoff).",
+  todoTop: "Todo, top priority ({count})",
+  backlogTop: "Backlog, top priority ({count})",
+  todoEmpty: "Todo is empty.",
+  recentlyDone: "Recently done",
+  log: "Log",
+  notePlaceholder: "Project note…",
+  logSubmit: "Log",
+} as const;

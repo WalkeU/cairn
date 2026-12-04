@@ -1,0 +1,12 @@
+node_modules/
+dist/
+client-dist/
+build/
+.env
+data/
+*.db
+*.db-journal
+*.log
+*.tsbuildinfo
+.DS_Store
+.impeccable/

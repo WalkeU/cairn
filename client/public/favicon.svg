@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="15" fill="#18181b"/>
+  <rect x="28" y="8" width="8" height="48" rx="2" fill="#71717a"/>
+  <!-- Two identical boards, mirrored: 40 x 12 each (32 body + 8 point). -->
+  <path d="M12 12h32l8 6-8 6H12Z" fill="#e6662d"/>
+  <path d="M52 28H20l-8 6 8 6h32Z" fill="#f4f4f5"/>
+</svg>
