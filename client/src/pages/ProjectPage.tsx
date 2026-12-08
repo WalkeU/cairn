@@ -73,7 +73,7 @@ export default function ProjectPage() {
     return (
       <div className="py-20 text-center text-sm text-ink-500">
         {t("project.notFound", { key })}{" "}
-        <Link to="/" className="font-medium text-brand-600">
+        <Link to="/overview" className="font-medium text-brand-600">
           {t("common.back")}
         </Link>
       </div>

@@ -33,7 +33,7 @@ Run `npm run check` before calling a change done. `scripts/seed-demo.mjs` fills 
 - **Vocabularies** (`STATUSES`, `TYPES`, activity kinds) live in `server/src/domain.ts` and are mirrored in `client/src/types.ts`; keep them in sync.
 - **Clipboard:** use `utils/clipboard.ts` `copyText`, never `navigator.clipboard` directly: it is undefined on plain HTTP (tailnet).
 - **i18n:** `client/src/i18n/index.tsx` exposes a plain `t("ns.key", vars)`; `en/*.ts` is the source of truth, other languages are typed as `Dict` so missing keys fail the build. Changing the language remounts the app, so call `t()` at render time, never in module-level constants. `STATUSES`/`TYPES`/`PRIORITIES`/`ACTIVITY_LABELS` in `types.ts` are getters over `common.*`. Server errors carry a stable `error` code; `errorMessage()` translates it (English shows the server message).
-- **Routes:** `/`, `/board`, `/p/:key`, `/log`, `/settings`, ticket panel in `?ticket=`. The old Hungarian paths (`/tabla`, `/naplo`, `/beallitasok`, `?jegy=`) redirect.
+- **Routes:** `/` (redirects to `/board`, or to `/overview` while there is no project), `/board`, `/overview`, `/p/:key`, `/log`, `/settings`, ticket panel in `?ticket=`. The old Hungarian paths (`/tabla`, `/naplo`, `/beallitasok`, `?jegy=`) redirect.
 - **Client:** `store.ts` is a module-level store (projects, tickets, tags) refetched on window focus and every 30 s, because MCP changes happen behind the UI's back. Board filters live in the URL (`hooks/useFilters.ts`), the open ticket panel in `?ticket=`. Global modals, the Ctrl+K palette and shortcuts live in `App.tsx`'s `Layout`, exposed through `context/UiContext.tsx`.
 - **Theming:** CSS variables on `:root`/`.dark` via Tailwind `rgb(var(--x) / <alpha-value>)`; `brand-*` means interactive.
 
