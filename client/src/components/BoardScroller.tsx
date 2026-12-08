@@ -55,6 +55,7 @@ function Arrow({ dir, disabled, onClick }: { dir: "left" | "right"; disabled: bo
 /**
  * Horizontal scroll container for the board columns: scroll-snap to column
  * starts, plus paging arrows and a column indicator when the columns overflow.
+ * Those replace the native scrollbar, which would float mid-page under short columns.
  * Snapping is switched off while a card is dragged, so dnd-kit's edge
  * auto-scroll is not pulled back to a snap point.
  */
@@ -157,7 +158,7 @@ export function BoardScroller({
       )}
       <div
         ref={scrollRef}
-        className={`relative overflow-x-auto overscroll-x-contain pb-2 ${dragging ? "snap-none" : "snap-x snap-mandatory"}`}
+        className={`scrollbar-none relative overflow-x-auto overscroll-x-contain pb-2 ${dragging ? "snap-none" : "snap-x snap-mandatory"}`}
       >
         <div ref={rowRef} className="flex gap-4 sm:gap-5">
           {children}
