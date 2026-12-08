@@ -3,6 +3,7 @@
 [Unreleased]
 
 - 2026-12-08 - Fixed the floating board scrollbar, the misplaced empty column label and the mobile header, and made the board the default view (the overview moved to /overview)
+- 2026-12-08 release v1.0.1
 - 2026-12-04 - First public release: per-project keyed tickets, a Kanban board across all projects with URL filters and a git-release flow (Todo, Working, Blocked, Test, Ready, Done), Backlog and Archive tabs, handoff notes and an activity log per project, a general project for cross-repo work, moving tickets between projects, P1-P4 priorities, optional tags
 - 2026-12-04 - MCP endpoint with 14 tools; agents identify the project by its git remote
 - 2026-12-04 - Built-in optional auth (sessions with CSRF, revocable API tokens, admin CLI), no third-party auth packages
