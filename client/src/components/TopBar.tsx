@@ -7,7 +7,7 @@ function NavLink({ to, label, active }: { to: string; label: string; active: boo
   return (
     <Link
       to={to}
-      className="shrink-0 rounded-lg px-3 py-1.5 text-sm font-medium transition"
+      className="shrink-0 rounded-lg px-2 py-1.5 text-[13px] font-medium transition sm:px-3 sm:text-sm"
       style={{
         color: active ? "rgb(var(--nav-active-text))" : "rgb(var(--ink-500))",
         backgroundColor: active ? "rgb(var(--nav-active-bg))" : "transparent",
@@ -25,19 +25,19 @@ export function TopBar({ onNew, onPalette }: { onNew: () => void; onPalette: () 
 
   return (
     <header className="app-header sticky top-0 z-20 border-b border-ink-100 bg-header/85 backdrop-blur">
-      <div className="mx-auto flex max-w-[1500px] items-center gap-3 px-3 py-2.5 sm:gap-5 sm:px-6">
-        <Link to="/" className="flex shrink-0 items-center gap-2">
+      <div className="mx-auto flex max-w-[1500px] items-center gap-2 px-3 py-2.5 sm:gap-5 sm:px-6">
+        <Link to="/" aria-label="Cairn" className="flex shrink-0 items-center gap-2">
           <CairnMark />
-          <span className="font-display text-xl font-medium text-ink-950">Cairn</span>
+          <span className="hidden font-display text-xl font-medium text-ink-950 sm:inline">Cairn</span>
         </Link>
 
-        <nav className="flex min-w-0 items-center gap-1 overflow-x-auto">
-          <NavLink to="/" label={t("layout.navOverview")} active={path === "/"} />
+        <nav className="scrollbar-none flex min-w-0 items-center overflow-x-auto sm:gap-1">
+          <NavLink to="/overview" label={t("layout.navOverview")} active={path === "/overview"} />
           <NavLink to="/board" label={t("layout.navBoard")} active={path === "/board"} />
           <NavLink to="/log" label={t("layout.navLog")} active={path === "/log"} />
         </nav>
 
-        <div className="ml-auto flex shrink-0 items-center gap-2">
+        <div className="ml-auto flex shrink-0 items-center gap-0.5 sm:gap-2">
           <button
             onClick={onPalette}
             className="hidden items-center gap-2 rounded-lg border border-ink-100 bg-surface px-3 py-1.5 text-sm text-ink-500 transition hover:border-ink-300 md:flex"
@@ -69,9 +69,11 @@ export function TopBar({ onNew, onPalette }: { onNew: () => void; onPalette: () 
           <button
             onClick={onNew}
             title={t("layout.newTicketTitle")}
+            aria-label={t("layout.newTicketTitle")}
             className="rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-primary-on transition hover:bg-primary-hover"
           >
-            {t("layout.newTicketButton")}
+            <span className="sm:hidden">+</span>
+            <span className="hidden sm:inline">{t("layout.newTicketButton")}</span>
           </button>
         </div>
       </div>

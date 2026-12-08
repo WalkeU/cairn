@@ -14,6 +14,8 @@ import Log from "./pages/Log";
 import Settings from "./pages/Settings";
 import { LoginScreen, SetupScreen } from "./pages/AuthScreens";
 import { useAuth } from "./context/AuthContext";
+import { useStore } from "./store";
+import { t } from "./i18n";
 
 function Layout() {
   const navigate = useNavigate();
@@ -89,6 +91,15 @@ function Layout() {
   );
 }
 
+/** Default view: the board, or the overview (get started screen) until there is a project. */
+function Home() {
+  const { loaded, projects } = useStore();
+  const { search, hash } = useLocation();
+  if (!loaded) return <div className="py-20 text-center text-sm text-ink-500">{t("common.loading")}</div>;
+  const hasProject = projects.some((p) => !p.is_general && !p.archived);
+  return <Navigate to={`${hasProject ? "/board" : "/overview"}${search}${hash}`} replace />;
+}
+
 /** Old Hungarian paths (before the English release) keep working as redirects. */
 function LegacyRedirect({ to }: { to: string }) {
   const { search, hash } = useLocation();
@@ -103,7 +114,8 @@ export default function App() {
   return (
     <Routes>
       <Route element={<Layout />}>
-        <Route path="/" element={<Overview />} />
+        <Route path="/" element={<Home />} />
+        <Route path="/overview" element={<Overview />} />
         <Route path="/board" element={<Board />} />
         <Route path="/p/:key" element={<ProjectPage />} />
         <Route path="/log" element={<Log />} />

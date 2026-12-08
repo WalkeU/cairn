@@ -60,7 +60,7 @@ export function TicketColumn({
           ))}
         </SortableContext>
         {tickets.length === 0 && (
-          <div className="flex flex-1 items-center justify-center rounded-xl py-8 text-center text-xs text-ink-300">
+          <div className="py-2 text-center text-xs text-ink-300">
             {t("board.emptyColumn")}
           </div>
         )}
