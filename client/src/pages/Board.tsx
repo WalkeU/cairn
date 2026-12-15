@@ -81,6 +81,7 @@ export default function Board() {
   const { filters, update, clear, active } = useFilters();
   const [tab, setTab] = useState<Tab>("board");
   const [activeId, setActiveId] = useState<number | null>(null);
+  const [overColumn, setOverColumn] = useState<Status | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const sizing = useColumnSizing(settings.board_columns);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
@@ -136,37 +137,62 @@ export default function Board() {
     setActiveId(e.active.id as number);
   }
 
+  // The ticket stays in its own column while it is dragged: only the target
+  // column is highlighted, and the move is saved on drop. Moving it between
+  // columns mid-drag shifted the layout under dnd-kit's horizontal auto-scroll,
+  // the target flipped back and forth and the board froze in a render loop.
   function onDragOver(e: DragOverEvent) {
-    const { active: a, over } = e;
-    if (!over) return;
-    const from = findContainer(a.id);
-    const to = findContainer(over.id);
-    if (!from || !to || from === to) return;
-    store.setTickets(tickets.map((tk) => (tk.id === a.id ? { ...tk, status: to } : tk)));
+    const to = e.over ? findContainer(e.over.id) ?? null : null;
+    setOverColumn((cur) => (cur === to ? cur : to));
+  }
+
+  function endDrag() {
+    setActiveId(null);
+    setOverColumn(null);
   }
 
   async function onDragEnd(e: DragEndEvent) {
     const { active: a, over } = e;
-    setActiveId(null);
+    endDrag();
     if (!over) return;
-    const container = findContainer(a.id);
-    if (!container) return;
-    // Reorder the whole column, including tickets hidden by filters, so their
-    // relative order survives.
-    const items = store
-      .get()
-      .tickets.filter((tk) => tk.status === container)
-      .sort((x, y) => x.position - y.position);
-    const from = items.findIndex((tk) => tk.id === a.id);
-    let to = items.findIndex((tk) => tk.id === over.id);
-    if (to === -1) to = items.length - 1;
-    const reordered = arrayMove(items, from, to);
-    const others = store.get().tickets.filter((tk) => tk.status !== container);
-    store.setTickets([...others, ...reordered.map((tk, i) => ({ ...tk, position: i }))]);
-    const d = await api<{ tickets: Ticket[] }>("/api/tickets/reorder", {
-      method: "PATCH",
-      body: { status: container, orderedIds: reordered.map((tk) => tk.id) },
-    });
+    const from = findContainer(a.id);
+    const container = findContainer(over.id);
+    if (!from || !container) return;
+    const all = store.get().tickets;
+    const moving = all.find((tk) => tk.id === a.id);
+    if (!moving) return;
+    // Reorder the whole target column, including tickets hidden by filters, so
+    // their relative order survives.
+    const items = all.filter((tk) => tk.status === container).sort((x, y) => x.position - y.position);
+    let reordered: Ticket[];
+    if (from === container) {
+      const i = items.findIndex((tk) => tk.id === a.id);
+      let j = items.findIndex((tk) => tk.id === over.id);
+      if (j === -1) j = items.length - 1;
+      if (i === j) return;
+      reordered = arrayMove(items, i, j);
+    } else {
+      // Dropped on a card: take its place; dropped on the column: go last.
+      const j = items.findIndex((tk) => tk.id === over.id);
+      reordered = [...items];
+      reordered.splice(j === -1 ? items.length : j, 0, { ...moving, status: container });
+    }
+    const ids = new Set(reordered.map((tk) => tk.id));
+    const before = all;
+    store.setTickets([
+      ...all.filter((tk) => !ids.has(tk.id)),
+      ...reordered.map((tk, i) => ({ ...tk, position: i })),
+    ]);
+    let d: { tickets: Ticket[] };
+    try {
+      d = await api<{ tickets: Ticket[] }>("/api/tickets/reorder", {
+        method: "PATCH",
+        body: { status: container, orderedIds: reordered.map((tk) => tk.id) },
+      });
+    } catch (err) {
+      store.setTickets(before);
+      throw err;
+    }
     store.setTickets(d.tickets);
   }
 
@@ -230,7 +256,7 @@ export default function Board() {
             onDragStart={onDragStart}
             onDragOver={onDragOver}
             onDragEnd={onDragEnd}
-            onDragCancel={() => setActiveId(null)}
+            onDragCancel={endDrag}
           >
             <BoardScroller
               columns={columns.map((c) => ({ key: c.def.key, label: c.def.label, accent: c.def.accent }))}
@@ -242,6 +268,7 @@ export default function Board() {
                   className={sizing.className}
                   style={sizing.style}
                   def={c.def}
+                  highlight={overColumn === c.def.key}
                   tickets={c.items}
                   onOpen={(tk) => openTicket(tk.key)}
                   showProject={!singleProject}
