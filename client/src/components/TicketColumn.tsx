@@ -13,6 +13,7 @@ export function TicketColumn({
   footer,
   className = "min-w-[200px] flex-1",
   style,
+  highlight,
 }: {
   def: StatusDef;
   tickets: Ticket[];
@@ -23,6 +24,8 @@ export function TicketColumn({
   /** Width classes; the board passes them from the column width setting. */
   className?: string;
   style?: React.CSSProperties;
+  /** The board marks the column a dragged card would land in. */
+  highlight?: boolean;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: def.key });
   const over = wipLimit !== undefined && tickets.length > wipLimit;
@@ -51,7 +54,7 @@ export function TicketColumn({
       <div
         ref={setNodeRef}
         className={`flex min-h-[120px] flex-1 flex-col gap-2.5 rounded-2xl border border-dashed p-2.5 transition-colors ${
-          isOver ? "border-brand-400 bg-brand-100/40" : "border-transparent"
+          isOver || highlight ? "border-brand-400 bg-brand-100/40" : "border-transparent"
         }`}
       >
         <SortableContext items={tickets.map((tk) => tk.id)} strategy={verticalListSortingStrategy}>
