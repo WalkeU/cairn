@@ -2,6 +2,7 @@
 
 [Unreleased]
 
+- 2026-12-15 - Fixed the board freezing (and cards vanishing) when a card was dragged into a column that needed horizontal scrolling
 - 2026-12-08 - Fixed the floating board scrollbar, the misplaced empty column label and the mobile header, and made the board the default view (the overview moved to /overview)
 - 2026-12-08 release v1.0.1
 - 2026-12-04 - First public release: per-project keyed tickets, a Kanban board across all projects with URL filters and a git-release flow (Todo, Working, Blocked, Test, Ready, Done), Backlog and Archive tabs, handoff notes and an activity log per project, a general project for cross-repo work, moving tickets between projects, P1-P4 priorities, optional tags
