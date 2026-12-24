@@ -7,5 +7,6 @@ import { overview } from "./overview";
 import { ticket } from "./ticket";
 import { project } from "./project";
 import { settings } from "./settings";
+import { stats } from "./stats";
 
-export const hu = { common, errors, layout, auth, board, overview, ticket, project, settings };
+export const hu = { common, errors, layout, auth, board, overview, ticket, project, settings, stats };

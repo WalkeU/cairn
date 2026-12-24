@@ -35,6 +35,7 @@ export function TopBar({ onNew, onPalette }: { onNew: () => void; onPalette: () 
           <NavLink to="/overview" label={t("layout.navOverview")} active={path === "/overview"} />
           <NavLink to="/board" label={t("layout.navBoard")} active={path === "/board"} />
           <NavLink to="/log" label={t("layout.navLog")} active={path === "/log"} />
+          <NavLink to="/stats" label={t("layout.navStats")} active={path === "/stats"} />
         </nav>
 
         <div className="ml-auto flex shrink-0 items-center gap-0.5 sm:gap-2">

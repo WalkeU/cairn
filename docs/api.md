@@ -69,6 +69,12 @@ curl -H "Authorization: Bearer $CAIRN_TOKEN" http://localhost:3000/api/projects
 | `GET` | `/api/activity` | Latest log entries. `?project=SHOP,BLOG` filters, `?limit=` (default 50). |
 | `DELETE` | `/api/activity/:id` | Delete a log entry. |
 
+### Statistics
+
+| Method | Path | Description |
+|---|---|---|
+| `GET` | `/api/stats` | The numbers behind the Statistics page: tickets by status, type and priority, tickets and text length per project, the last year's log entry times (Unix seconds) and a few facts. |
+
 ### Settings and tags
 
 | Method | Path | Description |

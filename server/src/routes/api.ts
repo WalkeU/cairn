@@ -5,6 +5,7 @@ import { activityRepo } from "../repositories/activity";
 import { handoffsRepo } from "../repositories/handoffs";
 import { projectsRepo } from "../repositories/projects";
 import { settingsRepo } from "../repositories/settings";
+import { statsRepo } from "../repositories/stats";
 import { tagsRepo } from "../repositories/tags";
 import { ServiceError, guardGeneralProject, prepareRemotes, requireProject, requireTicket, service } from "../service";
 import {
@@ -256,6 +257,10 @@ apiRouter.delete(
     return { ok: true };
   })
 );
+
+// ---- Statistics ----
+
+apiRouter.get("/stats", h(() => statsRepo.all()));
 
 // ---- Tags ----
 

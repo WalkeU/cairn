@@ -237,3 +237,33 @@ export interface Settings {
 }
 
 export type BoardColumns = "fit" | "auto" | 2 | 3 | 4 | 5 | 6;
+
+export interface ProjectStats {
+  key: string;
+  name: string;
+  color: string;
+  archived: boolean;
+  tickets: number;
+  open: number;
+  done: number;
+  log_entries: number;
+  handoff_chars: number;
+  log_chars: number;
+  description_chars: number;
+}
+
+/** GET /api/stats */
+export interface Stats {
+  tickets: Record<"by_status" | "by_type" | "by_priority", Record<string, number>>;
+  projects: ProjectStats[];
+  /** Unix seconds of the last year's log entries. */
+  activity: number[];
+  first_activity_at: string | null;
+  facts: {
+    median_work_seconds: number | null;
+    top_author: { author: string; entries: number } | null;
+    longest_description: { key: string; title: string; chars: number } | null;
+    most_logged: { key: string; title: string; entries: number } | null;
+    oldest_open: { key: string; title: string; created_at: string } | null;
+  };
+}
