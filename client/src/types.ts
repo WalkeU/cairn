@@ -198,8 +198,21 @@ export interface Activity {
   created_at: string;
 }
 
+export interface HandoffVersion {
+  version: number;
+  /** Ticket key or branch name; "" is the shared block. */
+  thread: string;
+  /** null: the block was cleared. */
+  body: string | null;
+  author: string;
+  created_at: string;
+}
+
+export type HandoffBlock = HandoffVersion & { body: string };
+
 export interface ProjectStatus {
   project: Project;
+  handoffs: HandoffBlock[];
   working: Ticket[];
   blocked: Ticket[];
   test: Ticket[];

@@ -97,7 +97,12 @@ await log("claude-code", "Webhook retries with backoff", "Blocked until we pick 
 
 await mcp("claude-code", "set_handoff", {
   project: "SHOP",
-  text: "Done: cart badge fix is on its branch, waiting for a manual check (SHOP-0002).\n\nNext: Apple Pay domain verification file, then test on a real iPhone.\n\nWatch out: the Stripe test keys expire on the 15th.",
+  text: "Run it with `npm run dev`, the test shop is on port 5173.\n\nWatch out: the Stripe test keys expire on the 15th.",
+});
+await mcp("claude-code", "set_handoff", {
+  project: "SHOP",
+  thread: keys["Checkout: Apple Pay button"],
+  text: "Done: the button renders on Safari 17.\n\nNext: the domain verification file, then test on a real iPhone.",
 });
 await mcp("codex", "set_handoff", {
   project: "API",

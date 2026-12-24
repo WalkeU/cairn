@@ -14,6 +14,7 @@ import {
   type TicketType,
 } from "./domain";
 import { activityRepo, type Activity } from "./repositories/activity";
+import { SHARED_THREAD, handoffsRepo, type HandoffVersion } from "./repositories/handoffs";
 import { projectsRepo, type ProjectWithStats } from "./repositories/projects";
 import { tagsRepo } from "./repositories/tags";
 import { settingsRepo } from "./repositories/settings";
@@ -24,7 +25,9 @@ export class ServiceError extends Error {
   constructor(
     public code: string,
     message: string,
-    public status = 400
+    public status = 400,
+    /** Extra fields for the API answer, e.g. the current text on a conflict. */
+    public details?: Record<string, unknown>
   ) {
     super(message);
   }
@@ -115,6 +118,23 @@ function statusLine(from: Status, to: Status) {
   return `${STATUS_LABELS[from]} → ${STATUS_LABELS[to]}`;
 }
 
+/** A ticket key in its current, canonical form; anything else (a branch name) as given; empty is the shared block. */
+export function normalizeThread(ref: string | null | undefined): string {
+  const thread = ref?.trim() ?? "";
+  if (!thread || thread.toLowerCase() === "shared") return SHARED_THREAD;
+  if (!parseKey(thread)) return thread;
+  return findTicket(thread)?.key ?? thread.toUpperCase();
+}
+
+/** "Shared block" or the thread's name, for messages. */
+export const threadLabel = (thread: string) => (thread === SHARED_THREAD ? "shared" : thread);
+
+/** The ticket is closed, so its thread is over: its block leaves the note (the history keeps it). */
+function endThread(t: { project_id: number; key: string; status: Status }, author: string) {
+  if (!CLOSED_STATUSES.has(t.status)) return;
+  if (handoffsRepo.current(t.project_id, t.key)?.body) handoffsRepo.add(t.project_id, t.key, null, author);
+}
+
 export const service = {
   createTicket(
     input: {
@@ -197,6 +217,7 @@ export const service = {
           author,
           meta: { from: existing.status, to: updated.status },
         });
+        endThread(updated, author);
       }
       return ticketsRepo.findById(existing.id)!;
     })();
@@ -216,6 +237,7 @@ export const service = {
           author,
           meta: { from: m.from, to: status },
         });
+        endThread(t, author);
       }
     })();
   },
@@ -239,6 +261,12 @@ export const service = {
         const number = projectsRepo.takeNumber(target.id);
         const newKey = formatKey(target.key, number);
         ticketsRepo.relocate(t.id, t.key, target.id, number, parentId);
+        // The ticket's handoff block goes with it.
+        const block = handoffsRepo.current(t.project_id, t.key);
+        if (block?.body) {
+          handoffsRepo.add(t.project_id, t.key, null, author);
+          handoffsRepo.add(target.id, newKey, block.body, block.author);
+        }
         const body = `Moved: ${t.key} -> ${newKey}`;
         const meta = { moved_from: t.key, moved_to: newKey };
         activityRepo.add({ project_id: t.project_id, ticket_id: t.id, kind: "note", body, author, meta: { ...meta, move_mirror: true } });
@@ -292,15 +320,57 @@ export const service = {
     });
   },
 
-  setHandoff(projectRef: string, text: string | null, author: string): ProjectWithStats {
+  /**
+   * Saves one block of the handoff note (text null clears it). A block that has text can only be
+   * replaced by a caller who names its current version, so parallel sessions cannot overwrite each
+   * other unseen; otherwise the save is refused and the answer carries the current text.
+   */
+  setHandoff(
+    projectRef: string,
+    input: { text: string | null; thread?: string | null; base?: number | null },
+    author: string
+  ): { project: ProjectWithStats; block: HandoffVersion | null } {
     const p = requireProject(projectRef);
-    db.transaction(() => {
-      projectsRepo.setHandoff(p.id, text, author);
-      if (text) {
-        activityRepo.add({ project_id: p.id, kind: "handoff", body: text, author });
+    const thread = normalizeThread(input.thread);
+    const text = input.text?.trim() || null;
+    const block = db.transaction(() => {
+      const current = handoffsRepo.current(p.id, thread);
+      if ((current?.body ?? null) === text) return current ?? null;
+      if (current?.body && input.base !== current.version) {
+        throw new ServiceError(
+          "handoff_conflict",
+          `Not saved. The ${threadLabel(thread)} block of ${p.key} already has text, and ${
+            input.base == null ? "no base version was given" : `version ${input.base} is not its current version`
+          }. The current text (version ${current.version}, ${current.created_at} UTC, ${current.author}) is below. ` +
+            `Merge your text into it so nothing still valid is lost, then save again with base ${current.version}. ` +
+            `If this is a different thread of work, save it as its own block (thread = ticket key or branch).\n\n${current.body}`,
+          409,
+          { current }
+        );
       }
+      const saved = handoffsRepo.add(p.id, thread, text, author);
+      if (text) {
+        activityRepo.add({
+          project_id: p.id,
+          kind: "handoff",
+          body: thread ? `[${thread}]\n${text}` : text,
+          author,
+          meta: { thread, version: saved.version },
+        });
+      }
+      return saved;
     })();
-    return projectsRepo.findById(p.id)!;
+    return { project: projectsRepo.findById(p.id)!, block };
+  },
+
+  /** Makes an earlier version the current text of its block again, under the same conflict rule. */
+  restoreHandoff(projectRef: string, version: number, base: number | null | undefined, author: string) {
+    const p = requireProject(projectRef);
+    const old = handoffsRepo.find(p.id, version);
+    if (!old?.body) {
+      throw new ServiceError("handoff_not_found", `${p.key} has no handoff version ${version} with text.`, 404);
+    }
+    return this.setHandoff(p.key, { thread: old.thread, text: old.body, base }, author);
   },
 
   /** Everything needed to answer "where did I leave off?" for one project. */
@@ -335,6 +405,7 @@ export const service = {
       .slice(0, 5);
     return {
       project,
+      handoffs: handoffsRepo.blocks(project.id),
       working: by("working"),
       blocked: by("blocked"),
       test: by("test"),

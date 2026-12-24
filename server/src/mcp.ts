@@ -5,10 +5,20 @@ import { z } from "zod";
 import { STATUS_LABELS, STATUSES, TYPES, normalizeStatus, type Status } from "./domain";
 import type { Activity } from "./repositories/activity";
 import { activityRepo } from "./repositories/activity";
+import { handoffsRepo } from "./repositories/handoffs";
 import { projectsRepo, type ProjectWithStats } from "./repositories/projects";
 import { tagsRepo } from "./repositories/tags";
 import type { Ticket } from "./repositories/tickets";
-import { ServiceError, guardGeneralProject, prepareRemotes, requireProject, requireTicket, service } from "./service";
+import {
+  ServiceError,
+  guardGeneralProject,
+  normalizeThread,
+  prepareRemotes,
+  requireProject,
+  requireTicket,
+  service,
+  threadLabel,
+} from "./service";
 import { PROJECT_KEY_RE } from "./domain";
 import { APP_NAME, APP_VERSION } from "./version";
 import { prioritySchema } from "./validation";
@@ -61,7 +71,13 @@ Workflow:
    "test" if the user still has to check it by hand, "ready" once it is verified and merged into dev in a repo that
    ships via release branches (has a dev branch / CHANGELOG [Unreleased]), "done" otherwise. Abandoned -> "dropped".
 5. After a release is tagged: release_tickets with the version; every ready ticket of the project becomes done.
-6. Before ending a session with real work in a repo, call set_handoff: what was done, where it stopped, the very next step, gotchas.`;
+6. Before ending a session with real work in a repo, call set_handoff with thread = the ticket key (or branch) you worked
+   on: what was done, where it stopped, the very next step, gotchas. Each thread has its own block, so parallel sessions
+   do not touch each other's. Standing facts about the project (how to run it, gotchas, open decisions) go into the
+   shared block (no thread). Replacing a block that has text needs base = its version from project_status; on
+   handoff_conflict nothing was saved: merge your text into the returned one and save again. Closing a ticket (done,
+   dropped) removes its block; clear a finished branch's block with an empty text. Nothing is lost: handoff_history has
+   every earlier version.`;
 
 const PRIO = (p: number) => `P${p}`;
 
@@ -254,8 +270,12 @@ function buildServer(author: string): McpServer {
         `# ${p.key}: ${p.name}`,
         `Matched project: ${p.key} (${via ? VIA[via] : "?"}) · remote: ${p.remotes.length ? p.remotes.join(", ") : "none registered"}`,
         "",
-        `## Handoff (where I left off)${p.handoff_updated_at ? ` · ${p.handoff_updated_at} UTC, ${p.handoff_author}` : ""}`,
-        p.handoff?.trim() || "(no handoff note yet)",
+        "## Handoff (where I left off), one block per thread",
+        s.handoffs.length
+          ? s.handoffs
+              .map((b) => `### [${threadLabel(b.thread)}] version ${b.version} · ${b.created_at} UTC, ${b.author}\n${b.body}`)
+              .join("\n\n")
+          : "(no handoff note yet)",
         "",
         sec("Working", s.working),
         sec("Blocked", s.blocked),
@@ -479,12 +499,72 @@ function buildServer(author: string): McpServer {
     {
       title: "Set handoff note",
       description:
-        "Overwrite the project's where-I-left-off note. Call at the end of every session: what was done, where it stopped, the next concrete step, open questions/gotchas. Markdown, keep it short.",
-      inputSchema: { project: z.string(), text: z.string() },
+        "Save one block of the project's where-I-left-off note; the other blocks stay as they are. Call at the end of every session: what was done, where it stopped, the next concrete step, open questions/gotchas. Markdown, keep it short. An empty text clears the block. If the block already has text, base must be its current version, otherwise nothing is saved and the current text is returned for merging.",
+      inputSchema: {
+        project: z.string(),
+        text: z.string(),
+        thread: z
+          .string()
+          .max(120)
+          .optional()
+          .describe("ticket key (preferred) or branch you worked on; omit for the shared block with the project's standing facts"),
+        base: z
+          .number()
+          .int()
+          .optional()
+          .describe("version of the block your text is based on, from project_status or your last save; not needed for a new block"),
+      },
     },
-    (({ project, text: body }) => {
-      const p = service.setHandoff(project, body.trim() || null, author);
-      return `Handoff note saved: ${p.key}.`;
+    (({ project, text: body, thread, base }) => {
+      const { project: p, block } = service.setHandoff(project, { text: body, thread, base }, author);
+      const name = `${p.key} [${threadLabel(normalizeThread(thread))}]`;
+      return block?.body ? `Handoff block saved: ${name}, version ${block.version}.` : `Handoff block is empty: ${name}.`;
+    })
+  );
+
+  tool(
+    "handoff_history",
+    {
+      title: "Handoff history",
+      description:
+        "Earlier versions of a project's handoff blocks, newest first. With version: the full text of that one. thread narrows the list (\"shared\" = the shared block).",
+      inputSchema: {
+        project: z.string(),
+        thread: z.string().optional(),
+        version: z.number().int().optional(),
+        limit: z.number().int().min(1).max(200).optional(),
+      },
+    },
+    (({ project, thread, version, limit }) => {
+      const p = requireProject(project);
+      if (version !== undefined) {
+        const v = handoffsRepo.find(p.id, version);
+        if (!v) throw new ServiceError("handoff_not_found", `${p.key} has no handoff version ${version}.`, 404);
+        return `# ${p.key} [${threadLabel(v.thread)}] version ${v.version} · ${v.created_at} UTC, ${v.author}\n${v.body ?? "(cleared)"}`;
+      }
+      const list = handoffsRepo.history(p.id, thread === undefined ? undefined : normalizeThread(thread), limit ?? 30);
+      return list.length
+        ? list
+            .map((v) => {
+              const body = v.body === null ? "(cleared)" : `${v.body.length} chars: ${v.body.replace(/\s+/g, " ").slice(0, 120)}`;
+              return `- version ${v.version} [${threadLabel(v.thread)}] ${v.created_at} UTC ${v.author}: ${body}`;
+            })
+            .join("\n")
+        : "No handoff versions.";
+    })
+  );
+
+  tool(
+    "restore_handoff",
+    {
+      title: "Restore handoff version",
+      description:
+        "Make an earlier version (from handoff_history) the current text of its block again. If the block has text now, base must be its current version, as with set_handoff.",
+      inputSchema: { project: z.string(), version: z.number().int(), base: z.number().int().optional() },
+    },
+    (({ project, version, base }) => {
+      const { project: p, block } = service.restoreHandoff(project, version, base, author);
+      return `Restored: ${p.key} [${threadLabel(block!.thread)}] has the text of version ${version} again, now version ${block!.version}.`;
     })
   );
 

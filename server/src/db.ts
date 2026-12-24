@@ -276,3 +276,31 @@ export const ensureGeneralProject = db.transaction(() => {
   ).run(GENERAL_PROJECT);
 });
 ensureGeneralProject();
+
+// Handoff blocks: one per thread of work (ticket key or branch) plus a shared one (thread ''),
+// append-only so no text is ever lost. projects.handoff stays as the merged text for the lists.
+// The first run imports the old single note as the shared block, with its earlier versions, whose
+// full text the activity log has.
+if (!db.prepare(`SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'handoff_versions'`).get()) {
+  db.transaction(() => {
+    db.exec(`
+      CREATE TABLE handoff_versions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+        thread TEXT NOT NULL DEFAULT '',
+        body TEXT,
+        author TEXT NOT NULL,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+      CREATE INDEX idx_handoff_versions_thread ON handoff_versions(project_id, thread, id);
+      INSERT INTO handoff_versions (project_id, body, author, created_at)
+        SELECT project_id, body, author, created_at FROM activity
+        WHERE kind = 'handoff' AND body IS NOT NULL ORDER BY created_at, id;
+      INSERT INTO handoff_versions (project_id, body, author, created_at)
+        SELECT p.id, NULLIF(TRIM(p.handoff), ''), COALESCE(p.handoff_author, 'ui'), COALESCE(p.handoff_updated_at, datetime('now'))
+        FROM projects p
+        WHERE NULLIF(TRIM(p.handoff), '') IS NOT
+          (SELECT TRIM(h.body) FROM handoff_versions h WHERE h.project_id = p.id ORDER BY h.id DESC LIMIT 1);
+    `);
+  })();
+}

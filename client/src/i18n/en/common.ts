@@ -68,4 +68,6 @@ export const common = {
   // Time
   never: "never",
   justNow: "just now",
+
+  characters: "{count} characters",
 } as const;

@@ -63,4 +63,6 @@ export const common: Dict["common"] = {
 
   never: "soha",
   justNow: "most",
+
+  characters: "{count} karakter",
 };
