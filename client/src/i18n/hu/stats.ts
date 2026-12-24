@@ -1,0 +1,41 @@
+import type { Dict } from "..";
+
+export const stats: Dict["stats"] = {
+  title: "Statisztika",
+  since: "Minden, ami {date} óta a Cairnbe került, az archivált projektekkel együtt.",
+  inProjects: "{count} projektben",
+  openTickets: "Nyitott jegyek",
+  workingNow: "{n} van épp munkában",
+  doneTickets: "Kész jegyek",
+  share: "az összes jegy {n}%-a",
+  handoffChars: "Karakter a Hol tartok jegyzetekben",
+
+  activity: "Aktivitás",
+  lastYear: "{n} naplóbejegyzés az elmúlt 12 hónapban",
+  lastHalfYear: "{n} naplóbejegyzés az elmúlt 6 hónapban",
+  entries: "{n} bejegyzés",
+  perDay: "Naplóbejegyzés naponta",
+  asTable: "Táblázatként",
+  day: "Nap",
+  logEntries: "Bejegyzés",
+
+  byStatus: "Jegyek állapot szerint",
+  facts: "Érdekességek",
+  busiestDay: "Legmozgalmasabb nap",
+  streak: "Leghosszabb sorozat",
+  days: "{count} nap",
+  busiestHour: "Legmozgalmasabb óra",
+  topAuthor: "Legaktívabb szerző",
+  medianWork: "Kezdéstől készig (medián)",
+  mostLogged: "Legtöbbet naplózott jegy",
+  longestDescription: "Leghosszabb leírás",
+  oldestOpen: "Legrégebbi nyitott jegy",
+
+  byProject: "Projektenként",
+  byProjectNote: "a jegyzet, a napló, a leírások és az összes szöveg karakterben",
+  open: "Nyitott",
+  log: "Napló",
+  descriptions: "Leírások",
+  allText: "Összes szöveg",
+  archived: "archivált",
+};

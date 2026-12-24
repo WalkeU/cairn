@@ -2,8 +2,10 @@ import { Router, type NextFunction, type Request, type Response } from "express"
 import { ZodError, type ZodTypeAny, type z } from "zod";
 import { STATUSES, TYPES, normalizePriority, normalizeStatus, type Status, type TicketType } from "../domain";
 import { activityRepo } from "../repositories/activity";
+import { handoffsRepo } from "../repositories/handoffs";
 import { projectsRepo } from "../repositories/projects";
 import { settingsRepo } from "../repositories/settings";
+import { statsRepo } from "../repositories/stats";
 import { tagsRepo } from "../repositories/tags";
 import { ServiceError, guardGeneralProject, prepareRemotes, requireProject, requireTicket, service } from "../service";
 import {
@@ -14,6 +16,7 @@ import {
   handoffSchema,
   moveTicketSchema,
   reorderSchema,
+  restoreHandoffSchema,
   updateProjectSchema,
   updateSettingsSchema,
   updateTicketSchema,
@@ -97,9 +100,19 @@ apiRouter.patch(
 
 apiRouter.put(
   "/projects/:key/handoff",
+  h((req) => service.setHandoff(req.params.key, parse(handoffSchema, req.body), AUTHOR))
+);
+
+apiRouter.get(
+  "/projects/:key/handoff/history",
+  h((req) => ({ versions: handoffsRepo.history(requireProject(req.params.key).id, undefined, 200) }))
+);
+
+apiRouter.post(
+  "/projects/:key/handoff/restore",
   h((req) => {
-    const { text } = parse(handoffSchema, req.body);
-    return { project: service.setHandoff(req.params.key, text?.trim() || null, AUTHOR) };
+    const { version, base } = parse(restoreHandoffSchema, req.body);
+    return service.restoreHandoff(req.params.key, version, base, AUTHOR);
   })
 );
 
@@ -245,6 +258,10 @@ apiRouter.delete(
   })
 );
 
+// ---- Statistics ----
+
+apiRouter.get("/stats", h(() => statsRepo.all()));
+
 // ---- Tags ----
 
 apiRouter.get("/tags", h(() => ({ tags: tagsRepo.list() })));
@@ -279,7 +296,7 @@ apiRouter.use((err: unknown, _req: Request, res: Response, _next: NextFunction) 
     return res.status(400).json({ error: "invalid_input", details: err.flatten() });
   }
   if (err instanceof ServiceError) {
-    return res.status(err.status).json({ error: err.code, message: err.message });
+    return res.status(err.status).json({ ...err.details, error: err.code, message: err.message });
   }
   console.error(err);
   res.status(500).json({ error: "internal_error" });

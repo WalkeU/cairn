@@ -4,6 +4,7 @@ export const layout = {
   navOverview: "Overview",
   navBoard: "Board",
   navLog: "Log",
+  navStats: "Statistics",
   jumpToTicket: "Jump to ticket…",
   toggleTheme: "Toggle theme",
   themeTitle: "Light / dark",

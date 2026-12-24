@@ -33,3 +33,16 @@ export function daysSince(iso: string | null | undefined): number | null {
   if (!iso) return null;
   return Math.floor((Date.now() - parseUtc(iso).getTime()) / 86400000);
 }
+
+export const formatNumber = (n: number) => n.toLocaleString(locale());
+
+/** "25 min", "3 hr", "2 days": one unit is enough for a statistic. */
+export function formatDuration(seconds: number): string {
+  const [value, unit] =
+    seconds < 3600
+      ? [Math.max(1, Math.round(seconds / 60)), "minute"]
+      : seconds < 86400
+        ? [Math.round(seconds / 360) / 10, "hour"]
+        : [Math.round(seconds / 8640) / 10, "day"];
+  return new Intl.NumberFormat(locale(), { style: "unit", unit: unit as string, unitDisplay: "long" }).format(value as number);
+}

@@ -41,9 +41,11 @@ curl -H "Authorization: Bearer $CAIRN_TOKEN" http://localhost:3000/api/projects
 | `POST` | `/api/projects` | Create a project: `key`, `name`, optional `description`, `remotes`, `color`. |
 | `GET` | `/api/projects/resolve?ref=...` | Find a project by key, remote or `*`. |
 | `GET` | `/api/projects/:key` | One project. |
-| `GET` | `/api/projects/:key/status` | Handoff note, tickets grouped by status, recent activity (the data behind `project_status`). |
+| `GET` | `/api/projects/:key/status` | Handoff blocks (`handoffs`), tickets grouped by status, recent activity (the data behind `project_status`). |
 | `PATCH` | `/api/projects/:key` | Update `name`, `description`, `remotes`, `color` or `archived`. Project keys cannot change. |
-| `PUT` | `/api/projects/:key/handoff` | Set the handoff note: `{ "text": "..." }` (or `null` to clear). |
+| `PUT` | `/api/projects/:key/handoff` | Save one handoff block: `{ "text": "...", "thread": "SHOP-0012", "base": 41 }`. `thread` is a ticket key or branch, leave it out for the shared block. `text: null` clears the block. If the block has text, `base` must be its current version, otherwise the answer is `409 handoff_conflict` with the current text in `current`. |
+| `GET` | `/api/projects/:key/handoff/history` | Every saved version of the project's handoff blocks, newest first (up to 200). |
+| `POST` | `/api/projects/:key/handoff/restore` | Make an earlier version current again: `{ "version": 38, "base": 41 }`. Same conflict rule. |
 | `POST` | `/api/projects/:key/activity` | Add a log entry to the project: `{ "body": "...", "kind": "note" }`. |
 | `DELETE` | `/api/projects/:key?confirm=KEY` | Delete a project and its tickets. `confirm` must repeat the key. The general project cannot be deleted. |
 
@@ -66,6 +68,12 @@ curl -H "Authorization: Bearer $CAIRN_TOKEN" http://localhost:3000/api/projects
 |---|---|---|
 | `GET` | `/api/activity` | Latest log entries. `?project=SHOP,BLOG` filters, `?limit=` (default 50). |
 | `DELETE` | `/api/activity/:id` | Delete a log entry. |
+
+### Statistics
+
+| Method | Path | Description |
+|---|---|---|
+| `GET` | `/api/stats` | The numbers behind the Statistics page: tickets by status, type and priority, tickets and text length per project, the last year's log entry times (Unix seconds) and a few facts. |
 
 ### Settings and tags
 

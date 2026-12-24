@@ -3,9 +3,8 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, ApiError } from "../api/client";
 import { refresh, store, useStore } from "../store";
 import { useUi } from "../context/UiContext";
-import { useToast } from "../context/ToastContext";
 import { STATUS_BY_KEY, type ProjectStatus, type Status, type Ticket } from "../types";
-import { formatDateTime, timeAgo } from "../utils/format";
+import { HandoffSection } from "../components/HandoffSection";
 import { ActivityList } from "../components/ActivityList";
 import { StatusDot } from "../components/Badges";
 import { TicketRow } from "../components/TicketCard";
@@ -49,11 +48,8 @@ export default function ProjectPage() {
   const navigate = useNavigate();
   const { version } = useStore();
   const { openTicket, newTicket } = useUi();
-  const { showToast } = useToast();
   const [data, setData] = useState<ProjectStatus | null>(null);
   const [missing, setMissing] = useState(false);
-  const [editingHandoff, setEditingHandoff] = useState(false);
-  const [handoff, setHandoff] = useState("");
   const [note, setNote] = useState("");
   const [settings, setSettings] = useState(false);
 
@@ -62,7 +58,6 @@ export default function ProjectPage() {
       .then((d) => {
         setData(d);
         setMissing(false);
-        if (!editingHandoff) setHandoff(d.project.handoff ?? "");
       })
       .catch((e) => {
         if (e instanceof ApiError && e.status === 404) setMissing(true);
@@ -82,13 +77,6 @@ export default function ProjectPage() {
   if (!data) return <div className="py-20 text-center text-sm text-ink-500">{t("common.loading")}</div>;
 
   const p = data.project;
-
-  async function saveHandoff() {
-    await api(`/api/projects/${p.key}/handoff`, { method: "PUT", body: { text: handoff } });
-    setEditingHandoff(false);
-    showToast(t("project.handoffSaved"));
-    refresh();
-  }
 
   async function addNote(e: FormEvent) {
     e.preventDefault();
@@ -161,60 +149,7 @@ export default function ProjectPage() {
 
       <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
         <div className="space-y-5">
-          <section className="rounded-2xl border-2 bg-surface p-4" style={{ borderColor: `${p.color}55` }}>
-            <div className="mb-2 flex items-center gap-2">
-              <h2 className="font-display text-xl font-medium text-ink-950">{t("project.handoff")}</h2>
-              <span className="text-xs text-ink-500">
-                {t("project.handoffSubtitle")}
-                {p.handoff_updated_at &&
-                  ` · ${timeAgo(p.handoff_updated_at)} (${formatDateTime(p.handoff_updated_at)}), ${p.handoff_author}`}
-              </span>
-              {!editingHandoff && (
-                <button
-                  onClick={() => {
-                    setHandoff(p.handoff ?? "");
-                    setEditingHandoff(true);
-                  }}
-                  className="ml-auto text-xs font-medium text-ink-500 hover:text-ink-900"
-                >
-                  {t("common.edit")}
-                </button>
-              )}
-            </div>
-            {editingHandoff ? (
-              <>
-                <textarea
-                  autoFocus
-                  value={handoff}
-                  onChange={(e) => setHandoff(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) saveHandoff();
-                    if (e.key === "Escape") setEditingHandoff(false);
-                  }}
-                  rows={8}
-                  placeholder={t("project.handoffPlaceholder")}
-                  className="w-full resize-y rounded-lg border border-ink-100 bg-ink-50 px-3 py-2 font-mono text-[13px] leading-relaxed outline-none focus:border-brand-400"
-                />
-                <div className="mt-2 flex justify-end gap-2">
-                  <button onClick={() => setEditingHandoff(false)} className="px-3 py-1.5 text-xs font-medium text-ink-500">
-                    {t("common.cancel")}
-                  </button>
-                  <button
-                    onClick={saveHandoff}
-                    className="rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-on hover:bg-primary-hover"
-                  >
-                    {t("project.saveShortcut")}
-                  </button>
-                </div>
-              </>
-            ) : p.handoff ? (
-              <p className="whitespace-pre-wrap text-[15px] leading-relaxed text-ink-900">{p.handoff}</p>
-            ) : (
-              <p className="text-sm italic text-ink-500">
-                {t("project.handoffEmpty")}
-              </p>
-            )}
-          </section>
+          <HandoffSection key={p.key} project={p} blocks={data.handoffs} onOpenTicket={openTicket} />
 
           <Section status="working" tickets={data.working} onOpen={openTicket} />
           <Section status="blocked" tickets={data.blocked} onOpen={openTicket} />

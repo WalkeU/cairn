@@ -33,12 +33,13 @@ When you jump between ten repos, the hard part is not the code. It is rememberin
 - Optional tags (off by default).
 
 **Where you left off**
-- A handoff note per project, written at the end of each session.
+- A handoff note per project, written at the end of each session: one block per thread of work, protected from parallel sessions overwriting each other, with every earlier version kept.
+- A statistics page: activity heatmap, tickets by status, text length per project.
 - An activity log for every ticket and project: notes, decisions, session summaries, commits and status changes.
 - An overview of all projects, showing what is in progress, what is blocked and what you have not touched for a while.
 
 **Built for agents**
-- An MCP endpoint (`POST /mcp`) with 14 tools, so Claude Code, Codex and other MCP clients read and write the same board.
+- An MCP endpoint (`POST /mcp`) with 16 tools, so Claude Code, Codex and other MCP clients read and write the same board.
 - Projects are identified by `git remote get-url origin`, so it works from any clone, worktree or machine.
 - One API token per agent; the token name becomes the author in the log.
 
