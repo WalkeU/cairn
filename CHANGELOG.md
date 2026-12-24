@@ -2,6 +2,8 @@
 
 [Unreleased]
 
+- 2026-12-24 - Added a statistics page: activity over the year, tickets by status, and tickets and text length per project
+- 2026-12-24 - Handoff notes no longer overwrite each other: one block per ticket or branch, conflicting saves are refused, and every earlier version can be restored
 - 2026-12-15 - Fixed the board freezing (and cards vanishing) when a card was dragged into a column that needed horizontal scrolling
 - 2026-12-08 - Fixed the floating board scrollbar, the misplaced empty column label and the mobile header, and made the board the default view (the overview moved to /overview)
 - 2026-12-08 release v1.0.1
