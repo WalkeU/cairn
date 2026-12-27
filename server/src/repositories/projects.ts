@@ -10,6 +10,7 @@ export interface Project {
   /** Normalized git remotes ("github.com/walkeu/cairn"): the project's identity across clones. */
   remotes: string[];
   color: string;
+  /** The current project note (its versions: repositories/handoffs.ts). */
   handoff: string | null;
   handoff_updated_at: string | null;
   handoff_author: string | null;
@@ -211,13 +212,6 @@ export const projectsRepo = {
       archived: (input.archived ?? existing.archived) ? 1 : 0,
     });
     return this.findById(id);
-  },
-
-  setHandoff(id: number, text: string | null, author: string) {
-    db.prepare(
-      `UPDATE projects SET handoff = ?, handoff_author = ?, handoff_updated_at = datetime('now'),
-         updated_at = datetime('now') WHERE id = ?`
-    ).run(text, author, id);
   },
 
   /** Hands out the next ticket number and bumps the counter in one step. */

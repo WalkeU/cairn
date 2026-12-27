@@ -41,9 +41,11 @@ curl -H "Authorization: Bearer $CAIRN_TOKEN" http://localhost:3000/api/projects
 | `POST` | `/api/projects` | Create a project: `key`, `name`, optional `description`, `remotes`, `color`. |
 | `GET` | `/api/projects/resolve?ref=...` | Find a project by key, remote or `*`. |
 | `GET` | `/api/projects/:key` | One project. |
-| `GET` | `/api/projects/:key/status` | Handoff note, tickets grouped by status, recent activity (the data behind `project_status`). |
+| `GET` | `/api/projects/:key/status` | The project note (`handoff`), the latest session comment of every unfinished ticket (`left_off`), tickets grouped by status, recent activity (the data behind `project_status`). |
 | `PATCH` | `/api/projects/:key` | Update `name`, `description`, `remotes`, `color` or `archived`. Project keys cannot change. |
-| `PUT` | `/api/projects/:key/handoff` | Set the handoff note: `{ "text": "..." }` (or `null` to clear). |
+| `PUT` | `/api/projects/:key/handoff` | Save the project note: `{ "text": "...", "base": 41 }`. `text: null` clears it. If the note has text, `base` must be its current version, otherwise the answer is `409 handoff_conflict` with the current text in `current`. |
+| `GET` | `/api/projects/:key/handoff/history` | Every saved version of the project note, newest first (up to 200). |
+| `POST` | `/api/projects/:key/handoff/restore` | Make an earlier version current again: `{ "version": 38, "base": 41 }`. Same conflict rule. |
 | `POST` | `/api/projects/:key/activity` | Add a log entry to the project: `{ "body": "...", "kind": "note" }`. |
 | `DELETE` | `/api/projects/:key?confirm=KEY` | Delete a project and its tickets. `confirm` must repeat the key. The general project cannot be deleted. |
 
@@ -53,7 +55,7 @@ curl -H "Authorization: Bearer $CAIRN_TOKEN" http://localhost:3000/api/projects
 |---|---|---|
 | `GET` | `/api/tickets` | List tickets. Filters (comma-separated): `project`, `status`, `type`, `priority`, `tag` (ids), plus `q` (free text) and `limit`. |
 | `POST` | `/api/tickets` | Create: `project`, `title`, optional `description`, `status`, `priority`, `type`, `parent`, `tags`. |
-| `GET` | `/api/tickets/:key` | One ticket with its activity log and subtasks. |
+| `GET` | `/api/tickets/:key` | One ticket with its latest session comment (`left_off`), activity log and subtasks. |
 | `PATCH` | `/api/tickets/:key` | Update any of `title`, `description`, `status`, `priority`, `type`, `parent`, `tags`. |
 | `DELETE` | `/api/tickets/:key` | Delete a ticket. |
 | `POST` | `/api/tickets/:key/move` | Move to another project: `{ "project": "BLOG" }`. The old key keeps working. |
@@ -66,6 +68,12 @@ curl -H "Authorization: Bearer $CAIRN_TOKEN" http://localhost:3000/api/projects
 |---|---|---|
 | `GET` | `/api/activity` | Latest log entries. `?project=SHOP,BLOG` filters, `?limit=` (default 50). |
 | `DELETE` | `/api/activity/:id` | Delete a log entry. |
+
+### Statistics
+
+| Method | Path | Description |
+|---|---|---|
+| `GET` | `/api/stats` | The numbers behind the Statistics page: tickets by status, type and priority, tickets and text length per project, the last year's log entry times (Unix seconds) and a few facts. |
 
 ### Settings and tags
 

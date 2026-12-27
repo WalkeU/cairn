@@ -276,3 +276,29 @@ export const ensureGeneralProject = db.transaction(() => {
   ).run(GENERAL_PROJECT);
 });
 ensureGeneralProject();
+
+// Versions of the project note, append-only so no text is ever lost. projects.handoff stays as the
+// current text for the lists. The first run imports the note with its earlier versions, whose full
+// text the activity log has.
+if (!db.prepare(`SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'handoff_versions'`).get()) {
+  db.transaction(() => {
+    db.exec(`
+      CREATE TABLE handoff_versions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+        body TEXT,
+        author TEXT NOT NULL,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+      CREATE INDEX idx_handoff_versions_project ON handoff_versions(project_id, id);
+      INSERT INTO handoff_versions (project_id, body, author, created_at)
+        SELECT project_id, body, author, created_at FROM activity
+        WHERE kind = 'handoff' AND body IS NOT NULL ORDER BY created_at, id;
+      INSERT INTO handoff_versions (project_id, body, author, created_at)
+        SELECT p.id, NULLIF(TRIM(p.handoff), ''), COALESCE(p.handoff_author, 'ui'), COALESCE(p.handoff_updated_at, datetime('now'))
+        FROM projects p
+        WHERE NULLIF(TRIM(p.handoff), '') IS NOT
+          (SELECT TRIM(h.body) FROM handoff_versions h WHERE h.project_id = p.id ORDER BY h.id DESC LIMIT 1);
+    `);
+  })();
+}

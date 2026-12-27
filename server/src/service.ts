@@ -14,6 +14,7 @@ import {
   type TicketType,
 } from "./domain";
 import { activityRepo, type Activity } from "./repositories/activity";
+import { handoffsRepo, type HandoffVersion } from "./repositories/handoffs";
 import { projectsRepo, type ProjectWithStats } from "./repositories/projects";
 import { tagsRepo } from "./repositories/tags";
 import { settingsRepo } from "./repositories/settings";
@@ -24,7 +25,9 @@ export class ServiceError extends Error {
   constructor(
     public code: string,
     message: string,
-    public status = 400
+    public status = 400,
+    /** Extra fields for the API answer, e.g. the current text on a conflict. */
+    public details?: Record<string, unknown>
   ) {
     super(message);
   }
@@ -202,6 +205,33 @@ export const service = {
     })();
   },
 
+  /**
+   * Moves a ticket to working. `in_use` is set when an agent already started it and has not left a
+   * session comment since: another session may be on it right now, so the caller can ask first.
+   */
+  startTicket(key: string, author: string): { ticket: Ticket; in_use: Activity | null } {
+    const before = requireTicket(key);
+    if (before.status !== "working") {
+      return { ticket: this.updateTicket(key, { status: "working" }, author), in_use: null };
+    }
+    const log = activityRepo.list({ ticketId: before.id, limit: 500 });
+    const started = log.findIndex((a) => a.kind === "status" || a.kind === "created");
+    const left = log.findIndex((a) => a.kind === "session");
+    // The log is newest first. A start from the UI is the user's own drag, not a session.
+    if (started !== -1 && log[started].author !== "ui" && (left === -1 || started < left)) {
+      return { ticket: before, in_use: log[0] };
+    }
+    activityRepo.add({
+      project_id: before.project_id,
+      ticket_id: before.id,
+      kind: "status",
+      body: "Work resumed",
+      author,
+      meta: { from: "working", to: "working" },
+    });
+    return { ticket: before, in_use: null };
+  },
+
   reorder(status: Status, orderedIds: number[], author: string) {
     db.transaction(() => {
       const moved = ticketsRepo.reorder(status, orderedIds);
@@ -292,15 +322,50 @@ export const service = {
     });
   },
 
-  setHandoff(projectRef: string, text: string | null, author: string): ProjectWithStats {
+  /**
+   * Saves the project note (text null clears it). A note that has text can only be replaced by a
+   * caller who names its current version, so parallel sessions cannot overwrite each other unseen;
+   * otherwise the save is refused and the answer carries the current text.
+   */
+  setHandoff(
+    projectRef: string,
+    input: { text: string | null; base?: number | null },
+    author: string
+  ): { project: ProjectWithStats; note: HandoffVersion | null } {
     const p = requireProject(projectRef);
-    db.transaction(() => {
-      projectsRepo.setHandoff(p.id, text, author);
-      if (text) {
-        activityRepo.add({ project_id: p.id, kind: "handoff", body: text, author });
+    const text = input.text?.trim() || null;
+    const note = db.transaction(() => {
+      const current = handoffsRepo.current(p.id);
+      if ((current?.body ?? null) === text) return current ?? null;
+      if (current?.body && input.base !== current.version) {
+        throw new ServiceError(
+          "handoff_conflict",
+          `Not saved. The note of ${p.key} already has text, and ${
+            input.base == null ? "no base version was given" : `version ${input.base} is not its current version`
+          }. The current text (version ${current.version}, ${current.created_at} UTC, ${current.author}) is below. ` +
+            `If your text is about one ticket, put it on that ticket instead: log_work with kind session. ` +
+            `Otherwise merge it into the current text so nothing still valid is lost, then save again with base ${current.version}.\n\n${current.body}`,
+          409,
+          { current }
+        );
       }
+      const saved = handoffsRepo.add(p.id, text, author);
+      if (text) {
+        activityRepo.add({ project_id: p.id, kind: "handoff", body: text, author, meta: { version: saved.version } });
+      }
+      return saved;
     })();
-    return projectsRepo.findById(p.id)!;
+    return { project: projectsRepo.findById(p.id)!, note };
+  },
+
+  /** Makes an earlier version of the project note the current text again, under the same conflict rule. */
+  restoreHandoff(projectRef: string, version: number, base: number | null | undefined, author: string) {
+    const p = requireProject(projectRef);
+    const old = handoffsRepo.find(p.id, version);
+    if (!old?.body) {
+      throw new ServiceError("handoff_not_found", `${p.key} has no note version ${version} with text.`, 404);
+    }
+    return this.setHandoff(p.key, { text: old.body, base }, author);
   },
 
   /** Everything needed to answer "where did I leave off?" for one project. */
@@ -311,6 +376,7 @@ export const service = {
       statuses: ["working", "blocked", "test", "ready", "todo", "backlog"],
       includeArchivedProjects: true,
     });
+    const note = handoffsRepo.current(project.id);
     const by = (s: Status) => open.filter((t) => t.status === s);
     const byPriority = (s: Status) =>
       by(s)
@@ -335,6 +401,9 @@ export const service = {
       .slice(0, 5);
     return {
       project,
+      handoff: note?.body ? note : null,
+      // Ready tickets are finished, they only wait for the release.
+      left_off: activityRepo.leftOffByProject(project.id, ["working", "blocked", "test", "todo", "backlog"]),
       working: by("working"),
       blocked: by("blocked"),
       test: by("test"),

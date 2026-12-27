@@ -43,6 +43,13 @@ export const updateProjectSchema = z.object({
 
 export const handoffSchema = z.object({
   text: z.string().max(20000).nullable(),
+  /** The version the text was edited from. Required once the note has text. */
+  base: z.number().int().nullish(),
+});
+
+export const restoreHandoffSchema = z.object({
+  version: z.number().int(),
+  base: z.number().int().nullish(),
 });
 
 export const createTicketSchema = z.object({

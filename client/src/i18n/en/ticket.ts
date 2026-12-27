@@ -25,6 +25,8 @@ export const ticket = {
   log: "Log",
   logPlaceholder: "What did you do, what did you decide? (Ctrl+Enter)",
   logSubmit: "Log",
+  leftOff: "Where I left off",
+  leftOffNew: "+ New comment",
   createdAt: "Created {date}",
   startedAt: "started {date}",
   closedAt: "closed {date}",

@@ -11,6 +11,7 @@ import Overview from "./pages/Overview";
 import Board from "./pages/Board";
 import ProjectPage from "./pages/ProjectPage";
 import Log from "./pages/Log";
+import Stats from "./pages/Stats";
 import Settings from "./pages/Settings";
 import { LoginScreen, SetupScreen } from "./pages/AuthScreens";
 import { useAuth } from "./context/AuthContext";
@@ -119,6 +120,7 @@ export default function App() {
         <Route path="/board" element={<Board />} />
         <Route path="/p/:key" element={<ProjectPage />} />
         <Route path="/log" element={<Log />} />
+        <Route path="/stats" element={<Stats />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="/tabla" element={<LegacyRedirect to="/board" />} />
         <Route path="/naplo" element={<LegacyRedirect to="/log" />} />

@@ -8,8 +8,8 @@ export const overview: Dict["overview"] = {
   inProgressCount: "{count} folyamatban",
   blockedCount: "{count} blokkolva",
   urgentCount: "{count} sürgős",
-  handoff: "Hol tartok",
-  noHandoff: "Nincs még jegyzet arról, hol tartasz.",
+  handoff: "Projektjegyzet",
+  noHandoff: "Nincs még projektjegyzet.",
 
   // Empty state (no projects)
   getStarted: "Kezdjük",
@@ -29,7 +29,7 @@ export const overview: Dict["overview"] = {
   viewAll: "Mind →",
 
   // Log page
-  logIntro: "Minden, ami történt: jegyzetek, döntések, összefoglalók, commitok, félidők.",
+  logIntro: "Minden, ami történt: jegyzetek, döntések, összefoglalók, commitok, projektjegyzetek.",
   includeStatus: "Státuszváltások is",
 
   // ActivityList

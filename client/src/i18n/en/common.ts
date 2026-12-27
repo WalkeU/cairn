@@ -38,7 +38,7 @@ export const common = {
   activity_session: "Summary",
   activity_decision: "Decision",
   activity_commit: "Commit",
-  activity_handoff: "Handoff",
+  activity_handoff: "Project note",
 
   // Generic actions and words
   save: "Save",
@@ -68,4 +68,6 @@ export const common = {
   // Time
   never: "never",
   justNow: "just now",
+
+  characters: "{count} characters",
 } as const;

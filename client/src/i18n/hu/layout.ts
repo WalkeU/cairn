@@ -5,6 +5,7 @@ export const layout: Dict["layout"] = {
   navOverview: "Áttekintés",
   navBoard: "Tábla",
   navLog: "Napló",
+  navStats: "Statisztika",
   jumpToTicket: "Ugrás jegyre…",
   toggleTheme: "Téma váltása",
   themeTitle: "Világos / sötét",
