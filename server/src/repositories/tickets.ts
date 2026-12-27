@@ -1,8 +1,10 @@
 import { db } from "../db";
-import { formatKey, type Status, type TicketType } from "../domain";
+import { CLOSED_STATUSES, formatKey, type Status, type TicketType } from "../domain";
+import { evaluate, type Alert, type DueState, type Schedule } from "../schedule";
+import { settingsRepo } from "./settings";
 import { tagsRepo, type Tag } from "./tags";
 
-export interface Ticket {
+export interface Ticket extends Schedule {
   id: number;
   key: string;
   project_id: number;
@@ -28,9 +30,19 @@ export interface Ticket {
   subtask_count: number;
   subtask_done_count: number;
   tags: Tag[];
+  /** The day a repeating reminder counts from. */
+  remind_anchor: string | null;
+  /** No alert before this day. */
+  snoozed_until: string | null;
+  /** Who set the dates last ("ui" = the user, otherwise the agent the user asked). */
+  dates_by: string | null;
+  /** Set while the deadline is tomorrow, today or past. */
+  due_state: DueState | null;
+  /** What is due now and should be brought up. */
+  alerts: Alert[];
 }
 
-type Row = Omit<Ticket, "key" | "parent_key" | "tags"> & { parent_number: number | null };
+type Row = Omit<Ticket, "key" | "parent_key" | "tags" | "due_state" | "alerts"> & { parent_number: number | null };
 
 const SELECT = `
   SELECT t.*, p.key AS project_key, p.name AS project_name, p.color AS project_color,
@@ -46,8 +58,12 @@ const SELECT = `
 
 function hydrate(rows: Row[]): Ticket[] {
   const tags = tagsRepo.listForTickets(rows.map((r) => r.id));
+  if (!rows.length) return [];
+  const clock = settingsRepo.clock();
   return rows.map(({ parent_number, ...r }) => ({
     ...r,
+    ...evaluate(r, CLOSED_STATUSES.has(r.status), clock),
+    due_release: !!r.due_release,
     key: formatKey(r.project_key, r.number),
     parent_key: parent_number != null ? formatKey(r.project_key, parent_number) : null,
     tags: tags.get(r.id) ?? [],
@@ -61,6 +77,8 @@ export interface TicketFilter {
   types?: TicketType[];
   tagIds?: number[];
   parentId?: number;
+  /** Only tickets with a reminder or a deadline. */
+  dated?: boolean;
   query?: string;
   includeArchivedProjects?: boolean;
   limit?: number;
@@ -111,6 +129,7 @@ export const ticketsRepo = {
       );
       params.push(...filter.tagIds);
     }
+    if (filter.dated) where.push("(t.due_on IS NOT NULL OR t.due_release = 1 OR t.remind_on IS NOT NULL)");
     const q = filter.query?.trim();
     if (q) {
       // "shop-12", "SHOP-0012" and plain "12" all hit the ticket number too.
@@ -230,6 +249,15 @@ export const ticketsRepo = {
       statusChanged: statusChanged ? 1 : 0,
     });
     return this.findById(id);
+  },
+
+  /** Reminder and deadline fields; only the given ones change. */
+  setSchedule(id: number, patch: Partial<Schedule & { remind_anchor: string | null; snoozed_until: string | null; dates_by: string }>) {
+    const cols = Object.entries(patch).filter(([, v]) => v !== undefined);
+    db.prepare(`UPDATE tickets SET ${cols.map(([k]) => `${k} = ?`).join(", ")}, updated_at = datetime('now') WHERE id = ?`).run(
+      ...cols.map(([, v]) => (typeof v === "boolean" ? Number(v) : v)),
+      id
+    );
   },
 
   /**

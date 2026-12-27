@@ -277,6 +277,23 @@ export const ensureGeneralProject = db.transaction(() => {
 });
 ensureGeneralProject();
 
+// Reminders and deadlines (schedule.ts). Days are YYYY-MM-DD. remind_anchor is the day the series was
+// set to, which monthly repeats count from; dates_by is who set them last.
+{
+  const have = new Set(columns("tickets").map((c) => c.name));
+  for (const col of [
+    "due_on TEXT",
+    "due_release INTEGER NOT NULL DEFAULT 0",
+    "remind_on TEXT",
+    "remind_repeat TEXT",
+    "remind_anchor TEXT",
+    "snoozed_until TEXT",
+    "dates_by TEXT",
+  ]) {
+    if (!have.has(col.split(" ")[0])) db.exec(`ALTER TABLE tickets ADD COLUMN ${col}`);
+  }
+}
+
 // Versions of the project note, append-only so no text is ever lost. projects.handoff stays as the
 // current text for the lists. The first run imports the note with its earlier versions, whose full
 // text the activity log has.

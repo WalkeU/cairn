@@ -143,7 +143,19 @@ export interface Project {
   last_activity_at: string | null;
 }
 
-export interface Ticket {
+export const REPEATS = ["daily", "weekly", "monthly"] as const;
+export type Repeat = (typeof REPEATS)[number];
+
+/** Reminder and deadline; days are YYYY-MM-DD. */
+export interface Schedule {
+  due_on: string | null;
+  /** To be finished before the project's next release. */
+  due_release: boolean;
+  remind_on: string | null;
+  remind_repeat: Repeat | null;
+}
+
+export interface Ticket extends Schedule {
   id: number;
   key: string;
   project_id: number;
@@ -169,6 +181,14 @@ export interface Ticket {
   subtask_count: number;
   subtask_done_count: number;
   tags: Tag[];
+  /** No alert before this day. */
+  snoozed_until: string | null;
+  /** Who set the dates last: "ui" or the agent's name. */
+  dates_by: string | null;
+  /** Set while the deadline is tomorrow, today or past. Worked out by the server. */
+  due_state: "soon" | "today" | "overdue" | null;
+  /** What is due now and shows up in the popup. Worked out by the server. */
+  alerts: ("reminder" | "due")[];
 }
 
 export type ActivityKind = "created" | "status" | "note" | "session" | "decision" | "commit" | "handoff";
@@ -210,6 +230,8 @@ export interface ProjectStatus {
   project: Project;
   /** The project note, null while it is empty. */
   handoff: HandoffVersion | null;
+  /** Unfinished tickets due before the next release. */
+  before_release: Ticket[];
   /** Latest session comment of the unfinished tickets, newest first. */
   left_off: Activity[];
   working: Ticket[];
@@ -233,6 +255,10 @@ export interface Settings {
   tags_enabled: boolean;
   /** Board column width: all fit, auto width with horizontal scroll, or N columns per screen. */
   board_columns: BoardColumns;
+  /** Reminders and deadlines speak up from this hour of their day. */
+  reminder_hour: number;
+  /** "" until the first browser reports its zone. */
+  time_zone: string;
 }
 
 export type BoardColumns = "fit" | "auto" | 2 | 3 | 4 | 5 | 6;

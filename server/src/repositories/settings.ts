@@ -1,4 +1,5 @@
 import { db } from "../db";
+import { clockAt, isTimeZone, type Clock } from "../schedule";
 
 /**
  * Board column width: "fit" squeezes every column onto the screen, "auto" gives
@@ -22,12 +23,18 @@ export interface Settings {
   tags_enabled: boolean;
   /** How wide the board columns are (see BoardColumns). */
   board_columns: BoardColumns;
+  /** Reminders and deadlines speak up from this hour of their day (0-23). */
+  reminder_hour: number;
+  /** IANA time zone the days are counted in. "" = the server's own, until the first browser reports its zone. */
+  time_zone: string;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
   done_archive_days: 30,
   tags_enabled: false,
   board_columns: "auto",
+  reminder_hour: 8,
+  time_zone: "",
 };
 
 export const settingsRepo = {
@@ -42,9 +49,20 @@ export const settingsRepo = {
         out.tags_enabled = r.value === "true";
       } else if (r.key === "board_columns") {
         out.board_columns = parseBoardColumns(r.value) ?? DEFAULT_SETTINGS.board_columns;
+      } else if (r.key === "reminder_hour") {
+        const n = Number(r.value);
+        if (Number.isInteger(n) && n >= 0 && n <= 23) out.reminder_hour = n;
+      } else if (r.key === "time_zone") {
+        if (isTimeZone(r.value)) out.time_zone = r.value;
       }
     }
     return out;
+  },
+
+  /** Today, in the time zone and with the hour of the settings. */
+  clock(now = new Date()): Clock {
+    const s = this.get();
+    return clockAt(now, s.time_zone, s.reminder_hour);
   },
 
   update(patch: Partial<Settings>): Settings {

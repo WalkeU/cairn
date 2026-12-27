@@ -3,6 +3,7 @@ import { CSS } from "@dnd-kit/utilities";
 import type { Ticket } from "../types";
 import { timeAgo } from "../utils/format";
 import { KeyBadge, PriorityBadge, TypeBadge } from "./Badges";
+import { ScheduleBadges } from "./Schedule";
 import { TagChip } from "./TagChip";
 import { useStore } from "../store";
 import { t } from "../i18n";
@@ -35,6 +36,9 @@ export function TicketCardBody({ ticket, showProject = true }: { ticket: Ticket;
           ))}
         </div>
       )}
+      <div className="mt-2 flex flex-wrap items-center gap-1.5 empty:hidden">
+        <ScheduleBadges ticket={ticket} />
+      </div>
       <div className="mt-2 flex items-center gap-3 text-[11px] text-ink-500">
         {ticket.subtask_count > 0 && (
           <span title={t("board.subtasks")}>
@@ -99,6 +103,7 @@ export function TicketRow({ ticket, onOpen, showProject = true }: { ticket: Tick
       )}
       <TypeBadge type={ticket.type} />
       <span className="min-w-0 flex-1 truncate text-sm text-ink-900">{ticket.title}</span>
+      <ScheduleBadges ticket={ticket} />
       <span className="hidden shrink-0 text-[11px] text-ink-500 sm:inline">
         {timeAgo(ticket.last_activity_at ?? ticket.updated_at)}
       </span>

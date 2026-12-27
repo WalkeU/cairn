@@ -123,21 +123,24 @@ Every install has a built-in general project with the key `GENERAL`. It is for t
 | `list_projects` | List projects with open and working counts, last activity and git remotes. |
 | `create_project` | Register a new project with a key (2-16 characters, A-Z and 0-9) and its git remotes. Only when you ask or agree. |
 | `update_project` | Change a project's name, description or remotes (`add_remotes`, `remove_remotes`, or replace with `remotes`). |
-| `project_status` | Where you left off: the project note with its version, the latest session comment of unfinished tickets, working, blocked, test and ready tickets, top todo and backlog, recently done, recent activity, and the general project's top open tickets. Call it first. |
+| `project_status` | Where you left off: what is due now, in every project, the tickets to finish before the next release, the project note with its version, the latest session comment of unfinished tickets, working, blocked, test and ready tickets, top todo and backlog, recently done, recent activity, and the general project's top open tickets. Call it first. |
 | `search_tickets` | Filter by project, status, priority, type, tag and free text. Closed tickets are excluded unless asked for. |
 | `get_ticket` | Full ticket: fields, description, where it was left off, subtasks and the complete activity log. |
 | `create_ticket` | Create a ticket. Defaults: status `todo`, priority 3, type `feature`. Returns the new key. |
-| `update_ticket` | Change only the given fields: title, description, status, priority, type, parent, tags. |
+| `update_ticket` | Change only the given fields: title, description, status, priority, type, parent, tags, dates. |
+| `answer_reminder` | Answer a reminder or deadline that is due, after you said what to do: `done` (a repeating one goes to its next day) or `snooze` until a day. |
 | `move_ticket` | Move a ticket to another project. It gets a new key; the old key keeps working. |
 | `start_ticket` | Move a ticket to `working` and return its details, where it was left off and a suggested git branch name. Warns if another session may be working on it. |
 | `log_work` | Add a log entry to a ticket or project: `note`, `session`, `decision` or `commit` (with the sha). The latest `session` entry is shown on top of the ticket as where it was left off. |
 | `complete_ticket` | Finish a ticket with a summary and a status: `test`, `ready`, `done` (default) or `dropped`. |
-| `release_tickets` | After a release tag: move every `ready` ticket of the project to `done` and log the version on each. |
+| `release_tickets` | After a release tag: move every `ready` ticket of the project to `done` and log the version on each. Warns about open tickets that had to be finished before it. |
 | `set_handoff` | Save the project note, a few lines that belong to no single ticket. Replacing it needs `base`, its current version. |
 | `handoff_history` | Earlier versions of the project note; with `version` the full text of one. |
 | `restore_handoff` | Make an earlier version the current project note again. |
 
 **Parallel sessions.** Where the work was left off is a comment on the ticket (`log_work` with `kind: session`), so sessions never overwrite each other. The latest one is shown on top of the ticket, on the project page and in `start_ticket`, `get_ticket` and `project_status`. `start_ticket` warns when an agent already started the ticket and has not left such a comment since. The project note is one short text for the whole project: a save that is not based on its current version is refused, and the answer carries the current text. Every version is kept: read it with `handoff_history` or under **Earlier versions** on the project page.
+
+**Reminders and deadlines.** `create_ticket` and `update_ticket` take `remind_on` (look at it again that day), `remind_repeat` (`daily`, `weekly`, `monthly`), `due_on` (finished by that day) and `due_release` (finished before the project's next release). Days are `YYYY-MM-DD`; in `update_ticket` an empty string removes one. Agents set them only when you ask, so the UI marks them as your request, with the agent that saved it. A reminder comes up on its day, a deadline from the day before, both from the hour set under **Settings > General**. `project_status` then lists them first, under **DUE NOW**, also when they belong to another project, and tells the agent to bring them up with you. Closed tickets never come up. Nothing is sent outside Cairn.
 
 **Vocabularies.** Statuses: `backlog`, `todo`, `working`, `blocked`, `test`, `ready`, `done`, `dropped`. Types: `feature`, `bug`, `chore`, `idea`, `research`. Priority: `1` (most urgent) to `4` (can wait), default `3`. Tags are ignored while they are switched off in Settings (the default).
 
@@ -145,7 +148,7 @@ Every install has a built-in general project with the key `GENERAL`. It is for t
 
 This is what the server's built-in instructions ask agents to do:
 
-1. **Start of work in a repo:** `project_status` with the git remote. Read the project note, where tickets were left off, the working tickets and the top of Todo.
+1. **Start of work in a repo:** `project_status` with the git remote. Read the project note, where tickets were left off, the working tickets and the top of Todo. If something is due now, the agent tells you first.
 2. **Every real change gets a ticket.** Before changing code, config or docs, `start_ticket` on the ticket that covers it, or `create_ticket` with status `working` if there is none. One ticket per change you would recognize; follow-up tweaks go on the same ticket. Questions and reading need no ticket. Future ideas only when you ask (status `todo`, or `backlog` if not important).
 3. **While working:** record meaningful decisions with `log_work`.
 4. **Finished:** `complete_ticket` with a short summary and the status that fits:
