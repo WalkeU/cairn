@@ -3,6 +3,7 @@
 [Unreleased]
 
 - 2026-12-28 - Added reminders and deadlines to tickets (one-time or repeating, by a day or before the next release): what is due pops up in the UI and is brought up by the agents
+- 2026-12-28 release v1.2.0
 - 2026-12-24 - Added a statistics page: activity over the year, tickets by status, and tickets and text length per project
 - 2026-12-24 - Where you left off is now a comment on the ticket, shown on top of it and on the project page, so parallel sessions no longer overwrite each other; agents are warned about a ticket already in use; the project note refuses conflicting saves and keeps every earlier version
 - 2026-12-15 - Fixed the board freezing (and cards vanishing) when a card was dragged into a column that needed horizontal scrolling
