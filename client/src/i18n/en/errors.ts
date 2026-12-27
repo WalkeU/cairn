@@ -26,7 +26,7 @@ export const errors = {
   // tickets and projects
   confirm_required: "Deleting needs confirmation.",
   general_project: "This is the general project: it cannot be archived, deleted or tied to a git remote.",
-  handoff_conflict: "Someone saved this block in the meantime. Reload and try again.",
+  handoff_conflict: "Someone saved this note in the meantime. Reload and try again.",
   handoff_not_found: "No such handoff version.",
   invalid_key: "The key is 2-16 characters, A-Z and 0-9, starting with a letter.",
   key_taken: "A project with this key already exists.",

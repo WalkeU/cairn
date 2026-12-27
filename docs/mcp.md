@@ -123,21 +123,21 @@ Every install has a built-in general project with the key `GENERAL`. It is for t
 | `list_projects` | List projects with open and working counts, last activity and git remotes. |
 | `create_project` | Register a new project with a key (2-16 characters, A-Z and 0-9) and its git remotes. Only when you ask or agree. |
 | `update_project` | Change a project's name, description or remotes (`add_remotes`, `remove_remotes`, or replace with `remotes`). |
-| `project_status` | Where you left off: handoff blocks with their versions, working, blocked, test and ready tickets, top todo and backlog, recently done, recent activity, and the general project's top open tickets. Call it first. |
+| `project_status` | Where you left off: the project note with its version, the latest session comment of unfinished tickets, working, blocked, test and ready tickets, top todo and backlog, recently done, recent activity, and the general project's top open tickets. Call it first. |
 | `search_tickets` | Filter by project, status, priority, type, tag and free text. Closed tickets are excluded unless asked for. |
-| `get_ticket` | Full ticket: fields, description, subtasks and the complete activity log. |
+| `get_ticket` | Full ticket: fields, description, where it was left off, subtasks and the complete activity log. |
 | `create_ticket` | Create a ticket. Defaults: status `todo`, priority 3, type `feature`. Returns the new key. |
 | `update_ticket` | Change only the given fields: title, description, status, priority, type, parent, tags. |
 | `move_ticket` | Move a ticket to another project. It gets a new key; the old key keeps working. |
-| `start_ticket` | Move a ticket to `working` and return its details plus a suggested git branch name. |
-| `log_work` | Add a log entry to a ticket or project: `note`, `session`, `decision` or `commit` (with the sha). |
+| `start_ticket` | Move a ticket to `working` and return its details, where it was left off and a suggested git branch name. Warns if another session may be working on it. |
+| `log_work` | Add a log entry to a ticket or project: `note`, `session`, `decision` or `commit` (with the sha). The latest `session` entry is shown on top of the ticket as where it was left off. |
 | `complete_ticket` | Finish a ticket with a summary and a status: `test`, `ready`, `done` (default) or `dropped`. |
 | `release_tickets` | After a release tag: move every `ready` ticket of the project to `done` and log the version on each. |
-| `set_handoff` | Save one block of the project's "where I left off" note: `thread` is the ticket key or branch, without it the shared block. Replacing a block that has text needs `base`, its current version. |
-| `handoff_history` | Earlier versions of the handoff blocks; with `version` the full text of one. |
-| `restore_handoff` | Make an earlier version the current text again. |
+| `set_handoff` | Save the project note, a few lines that belong to no single ticket. Replacing it needs `base`, its current version. |
+| `handoff_history` | Earlier versions of the project note; with `version` the full text of one. |
+| `restore_handoff` | Make an earlier version the current project note again. |
 
-**Parallel sessions.** The handoff note has one block per thread of work, plus a shared block for the project's standing facts. Two sessions on different tickets never touch each other's block. When two write the same block, the second save is refused unless it names the version it was based on, and the answer carries the current text to merge. Closing a ticket (`done`, `dropped`) removes its block from the note. Every version is kept: read it with `handoff_history` or under **Earlier versions** on the project page.
+**Parallel sessions.** Where the work was left off is a comment on the ticket (`log_work` with `kind: session`), so sessions never overwrite each other. The latest one is shown on top of the ticket, on the project page and in `start_ticket`, `get_ticket` and `project_status`. `start_ticket` warns when an agent already started the ticket and has not left such a comment since. The project note is one short text for the whole project: a save that is not based on its current version is refused, and the answer carries the current text. Every version is kept: read it with `handoff_history` or under **Earlier versions** on the project page.
 
 **Vocabularies.** Statuses: `backlog`, `todo`, `working`, `blocked`, `test`, `ready`, `done`, `dropped`. Types: `feature`, `bug`, `chore`, `idea`, `research`. Priority: `1` (most urgent) to `4` (can wait), default `3`. Tags are ignored while they are switched off in Settings (the default).
 
@@ -145,7 +145,7 @@ Every install has a built-in general project with the key `GENERAL`. It is for t
 
 This is what the server's built-in instructions ask agents to do:
 
-1. **Start of work in a repo:** `project_status` with the git remote. Read the handoff blocks, working tickets and the top of Todo.
+1. **Start of work in a repo:** `project_status` with the git remote. Read the project note, where tickets were left off, the working tickets and the top of Todo.
 2. **Every real change gets a ticket.** Before changing code, config or docs, `start_ticket` on the ticket that covers it, or `create_ticket` with status `working` if there is none. One ticket per change you would recognize; follow-up tweaks go on the same ticket. Questions and reading need no ticket. Future ideas only when you ask (status `todo`, or `backlog` if not important).
 3. **While working:** record meaningful decisions with `log_work`.
 4. **Finished:** `complete_ticket` with a short summary and the status that fits:
@@ -153,7 +153,7 @@ This is what the server's built-in instructions ask agents to do:
    - `ready` once it is verified and merged into `dev`, in a repo that ships through release branches,
    - `done` otherwise. Abandoned work becomes `dropped`.
 5. **After tagging a release:** `release_tickets` with the version. Every Ready ticket becomes Done.
-6. **End of session:** `set_handoff` with `thread` set to the ticket key, and what was done, where it stopped, the very next step and any gotchas.
+6. **End of session:** `log_work` with `kind: session` on the ticket: what was done, where it stopped, the very next step and any gotchas. Every ticket the session touched that is still open gets its own comment. `set_handoff` only when the project's direction changed.
 
 ## Snippet for your agent's global instructions
 
@@ -166,5 +166,5 @@ The MCP instructions already carry the rules, but a short block in your global i
 - At the start of work in a repo: run `git remote get-url origin`, then call `project_status` with it. Unknown remote: ask me which project it belongs to; do not create one on your own.
 - Every real change (code, config or docs) gets a ticket: `start_ticket` on the open ticket that covers it, or `create_ticket` with status `working` (no need to ask). Ideas and future work only when I ask.
 - Done: `complete_ticket` with a short summary (`test` if I still need to check it, `ready` if it is merged into dev, otherwise `done`). After a release tag: `release_tickets`.
-- At the end of a session with real work: `set_handoff` with `thread` = the ticket key (what was done, where it stopped, next step, gotchas). On `handoff_conflict`: merge and save again.
+- At the end of a session with real work: `log_work` with `kind: session` on every ticket you touched that is still open (what was done, where it stopped, next step, gotchas). `set_handoff` is only for the 1-3 line project note.
 ```

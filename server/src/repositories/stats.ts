@@ -10,7 +10,7 @@ export interface ProjectStats {
   open: number;
   done: number;
   log_entries: number;
-  /** Characters in the current handoff blocks, the written log entries and the ticket descriptions. */
+  /** Characters in the current project note, the written log entries and the ticket descriptions. */
   handoff_chars: number;
   log_chars: number;
   description_chars: number;
@@ -49,8 +49,7 @@ export const statsRepo = {
              (SELECT COUNT(*) FROM tickets t WHERE t.project_id = p.id AND t.status NOT IN ('done','dropped')) AS open,
              (SELECT COUNT(*) FROM tickets t WHERE t.project_id = p.id AND t.status = 'done') AS done,
              (SELECT COUNT(*) FROM activity a WHERE a.project_id = p.id AND ${WRITTEN} AND ${REAL}) AS log_entries,
-             (SELECT COALESCE(SUM(LENGTH(h.body)), 0) FROM handoff_versions h WHERE h.id IN
-               (SELECT MAX(id) FROM handoff_versions WHERE project_id = p.id GROUP BY thread)) AS handoff_chars,
+             COALESCE(LENGTH(p.handoff), 0) AS handoff_chars,
              (SELECT COALESCE(SUM(LENGTH(a.body)), 0) FROM activity a
                WHERE a.project_id = p.id AND ${WRITTEN} AND ${REAL}) AS log_chars,
              (SELECT COALESCE(SUM(LENGTH(t.description)), 0) FROM tickets t WHERE t.project_id = p.id) AS description_chars

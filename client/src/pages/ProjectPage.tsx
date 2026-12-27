@@ -5,6 +5,7 @@ import { refresh, store, useStore } from "../store";
 import { useUi } from "../context/UiContext";
 import { STATUS_BY_KEY, type ProjectStatus, type Status, type Ticket } from "../types";
 import { HandoffSection } from "../components/HandoffSection";
+import { LeftOffSection } from "../components/LeftOffSection";
 import { ActivityList } from "../components/ActivityList";
 import { StatusDot } from "../components/Badges";
 import { TicketRow } from "../components/TicketCard";
@@ -149,7 +150,8 @@ export default function ProjectPage() {
 
       <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
         <div className="space-y-5">
-          <HandoffSection key={p.key} project={p} blocks={data.handoffs} onOpenTicket={openTicket} />
+          <HandoffSection key={p.key} project={p} note={data.handoff} />
+          <LeftOffSection key={`left-off-${p.key}`} items={data.left_off} color={p.color} onOpenTicket={openTicket} />
 
           <Section status="working" tickets={data.working} onOpen={openTicket} />
           <Section status="blocked" tickets={data.blocked} onOpen={openTicket} />

@@ -95,22 +95,15 @@ await log("codex", "Rate limit per API key", "Redis token bucket, 60 req/min def
 await log("codex", "Pagination cursors", "Opaque base64 cursors, merged into dev.", "session");
 await log("claude-code", "Webhook retries with backoff", "Blocked until we pick a queue (SQS vs. Redis streams).");
 
+// Where the work was left off: session comments on the tickets.
+await log("claude-code", "Checkout: Apple Pay button", "Done: the button renders on Safari 17.\n\nNext: the domain verification file, then test on a real iPhone.", "session");
+await log("codex", "Rate limit per API key", "Done: the token bucket works for one key.\n\nNext: per-plan limits, then the Retry-After header.", "session");
+await log("you", "Post: how we cut CI time in half", "The draft is half done, the charts are missing.", "session");
+
 await mcp("claude-code", "set_handoff", {
   project: "SHOP",
-  text: "Run it with `npm run dev`, the test shop is on port 5173.\n\nWatch out: the Stripe test keys expire on the 15th.",
+  text: `Heading for the spring release, checkout first (${keys["Checkout: Apple Pay button"]}).\nWatch out: the Stripe test keys expire on the 15th.`,
 });
-await mcp("claude-code", "set_handoff", {
-  project: "SHOP",
-  thread: keys["Checkout: Apple Pay button"],
-  text: "Done: the button renders on Safari 17.\n\nNext: the domain verification file, then test on a real iPhone.",
-});
-await mcp("codex", "set_handoff", {
-  project: "API",
-  text: "Done: pagination cursors merged into dev.\n\nNext: finish the rate limiter (API-0001), then the 500 on empty filters.\n\nOpen: queue choice for webhook retries.",
-});
-await mcp("you", "set_handoff", {
-  project: "BLOG",
-  text: "Draft of the CI post is half done, the charts are missing.",
-});
+await mcp("codex", "set_handoff", { project: "API", text: "Open question: the queue for webhook retries." });
 
 console.log(`Demo data created: ${PROJECTS.length} projects, ${TICKETS.length} tickets. Open ${base}/board`);

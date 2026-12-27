@@ -35,7 +35,7 @@ export const common: Dict["common"] = {
   activity_session: "Összefoglaló",
   activity_decision: "Döntés",
   activity_commit: "Commit",
-  activity_handoff: "Hol tartok",
+  activity_handoff: "Projektjegyzet",
 
   save: "Mentés",
   saving: "Mentés…",

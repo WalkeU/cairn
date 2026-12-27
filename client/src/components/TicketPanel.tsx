@@ -15,7 +15,7 @@ import {
   type Status,
   type Ticket,
 } from "../types";
-import { formatDateTime } from "../utils/format";
+import { formatDateTime, timeAgo } from "../utils/format";
 import { t } from "../i18n";
 import { useEscapeToClose } from "../hooks/useEscapeToClose";
 import { useUnsavedGuard } from "../hooks/useUnsavedGuard";
@@ -45,6 +45,7 @@ export function TicketPanel({
   const { showToast } = useToast();
   const [ticket, setTicket] = useState<Ticket | null>(null);
   const [activity, setActivity] = useState<Activity[]>([]);
+  const [leftOff, setLeftOff] = useState<Activity | null>(null);
   const [subtasks, setSubtasks] = useState<Ticket[]>([]);
   const [notFound, setNotFound] = useState(false);
   const [title, setTitle] = useState("");
@@ -57,6 +58,7 @@ export function TicketPanel({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [saving, setSaving] = useState(false);
   const titleRef = useRef<HTMLTextAreaElement>(null);
+  const logRef = useRef<HTMLTextAreaElement>(null);
 
   const descriptionDirty = !!ticket && description.trim() !== (ticket.description ?? "").trim();
   const dirty = descriptionDirty || logText.trim() !== "";
@@ -66,10 +68,11 @@ export function TicketPanel({
 
   async function load(resetForm: boolean) {
     try {
-      const d = await api<{ ticket: Ticket; activity: Activity[]; subtasks: Ticket[] }>(
+      const d = await api<{ ticket: Ticket; left_off: Activity | null; activity: Activity[]; subtasks: Ticket[] }>(
         `/api/tickets/${encodeURIComponent(ticketKey)}`
       );
       setTicket(d.ticket);
+      setLeftOff(d.left_off);
       setActivity(d.activity);
       setSubtasks(d.subtasks);
       setNotFound(false);
@@ -270,6 +273,30 @@ export function TicketPanel({
       </div>
 
       <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5">
+        {leftOff && !isClosed(ticket.status) && (
+          <section className="rounded-xl border-2 bg-surface p-3" style={{ borderColor: `${ticket.project_color}55` }}>
+            <div className="mb-1.5 flex flex-wrap items-center gap-x-2 text-xs text-ink-500">
+              <h3 className="text-sm font-semibold text-ink-950">{t("ticket.leftOff")}</h3>
+              <span title={formatDateTime(leftOff.created_at)}>
+                {timeAgo(leftOff.created_at)}, {leftOff.author}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setLogKind("session");
+                  logRef.current?.focus();
+                }}
+                className="ml-auto font-medium hover:text-ink-900"
+              >
+                {t("ticket.leftOffNew")}
+              </button>
+            </div>
+            <p className="max-h-72 overflow-y-auto whitespace-pre-wrap break-words text-sm leading-relaxed text-ink-900">
+              {leftOff.body}
+            </p>
+          </section>
+        )}
+
         <section>
           <Label>{t("ticket.status")}</Label>
           <div className="flex flex-wrap gap-1.5">
@@ -458,6 +485,7 @@ export function TicketPanel({
           <Label>{t("ticket.log")}</Label>
           <form onSubmit={submitLog} className="mb-4 rounded-xl border border-ink-100 bg-surface p-2.5">
             <textarea
+              ref={logRef}
               value={logText}
               onChange={(e) => setLogText(e.target.value)}
               onKeyDown={(e) => {

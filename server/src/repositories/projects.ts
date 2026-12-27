@@ -10,7 +10,7 @@ export interface Project {
   /** Normalized git remotes ("github.com/walkeu/cairn"): the project's identity across clones. */
   remotes: string[];
   color: string;
-  /** All current handoff blocks merged into one text (see repositories/handoffs.ts). */
+  /** The current project note (its versions: repositories/handoffs.ts). */
   handoff: string | null;
   handoff_updated_at: string | null;
   handoff_author: string | null;

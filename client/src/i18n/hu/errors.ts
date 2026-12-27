@@ -25,7 +25,7 @@ export const errors: Dict["errors"] = {
 
   confirm_required: "A törléshez megerősítés kell.",
   general_project: "Ez az általános projekt: nem archiválható, nem törölhető, és nem kaphat git remote-ot.",
-  handoff_conflict: "Ezt a blokkot közben más is mentette. Frissíts, és próbáld újra.",
+  handoff_conflict: "Ezt a jegyzetet közben más is mentette. Frissíts, és próbáld újra.",
   handoff_not_found: "Nincs ilyen korábbi jegyzet.",
   invalid_key: "A kulcs 2-16 karakter, A-Z és 0-9, betűvel kezdődik.",
   key_taken: "Már van ilyen kulcsú projekt.",

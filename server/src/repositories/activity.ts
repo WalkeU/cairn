@@ -1,5 +1,5 @@
 import { db } from "../db";
-import { formatKey, type ActivityKind } from "../domain";
+import { formatKey, type ActivityKind, type Status } from "../domain";
 
 export interface Activity {
   id: number;
@@ -108,6 +108,24 @@ export const activityRepo = {
     const sql = `${SELECT} ${where.length ? "WHERE " + where.join(" AND ") : ""}
       ORDER BY a.created_at DESC, a.id DESC LIMIT ${limit}`;
     return (db.prepare(sql).all(...params) as Row[]).map(hydrate);
+  },
+
+  /** Where a ticket was left off: its latest session comment. */
+  leftOff(ticketId: number): Activity | undefined {
+    return this.list({ ticketId, kinds: ["session"], limit: 1 })[0];
+  },
+
+  /** The latest session comment of every ticket of a project in these statuses, newest first. */
+  leftOffByProject(projectId: number, statuses: readonly Status[]): Activity[] {
+    const rows = db
+      .prepare(
+        `${SELECT} WHERE t.project_id = ? AND t.status IN (${statuses.map(() => "?").join(",")})
+           AND a.id = (SELECT s.id FROM activity s WHERE s.ticket_id = t.id AND s.kind = 'session'
+                       ORDER BY s.created_at DESC, s.id DESC LIMIT 1)
+         ORDER BY a.created_at DESC, a.id DESC`
+      )
+      .all(projectId, ...statuses) as Row[];
+    return rows.map(hydrate);
   },
 
   remove(id: number) {
