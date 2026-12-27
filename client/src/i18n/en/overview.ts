@@ -7,8 +7,8 @@ export const overview = {
   inProgressCount: "{count} in progress",
   blockedCount: "{count} blocked",
   urgentCount: "{count} urgent",
-  handoff: "Handoff",
-  noHandoff: "No note yet on where you left off.",
+  handoff: "Project note",
+  noHandoff: "No project note yet.",
 
   // Empty state (no projects)
   getStarted: "Let's get started",
@@ -28,7 +28,7 @@ export const overview = {
   viewAll: "View all →",
 
   // Log page
-  logIntro: "Everything that happened: notes, decisions, summaries, commits, handoffs.",
+  logIntro: "Everything that happened: notes, decisions, summaries, commits, project notes.",
   includeStatus: "Include status changes",
 
   // ActivityList

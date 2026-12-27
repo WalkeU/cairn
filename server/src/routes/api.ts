@@ -105,7 +105,7 @@ apiRouter.put(
 
 apiRouter.get(
   "/projects/:key/handoff/history",
-  h((req) => ({ versions: handoffsRepo.history(requireProject(req.params.key).id, undefined, 200) }))
+  h((req) => ({ versions: handoffsRepo.history(requireProject(req.params.key).id, 200) }))
 );
 
 apiRouter.post(
@@ -197,6 +197,7 @@ apiRouter.get(
     const ticket = requireTicket(req.params.key);
     return {
       ticket,
+      left_off: activityRepo.leftOff(ticket.id) ?? null,
       activity: activityRepo.list({ ticketId: ticket.id, limit: 500 }),
       subtasks: service.listTickets({ parentId: ticket.id }),
     };

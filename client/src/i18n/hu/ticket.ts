@@ -26,6 +26,8 @@ export const ticket: Dict["ticket"] = {
   log: "Napló",
   logPlaceholder: "Mit csináltál, mit döntöttél? (Ctrl+Enter)",
   logSubmit: "Naplózás",
+  leftOff: "Hol tartok",
+  leftOffNew: "+ Új összefoglaló",
   createdAt: "Létrehozva {date}",
   startedAt: "elkezdve {date}",
   closedAt: "lezárva {date}",

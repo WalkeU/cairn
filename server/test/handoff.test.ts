@@ -1,4 +1,4 @@
-// Handoff blocks (conflict protection, threads, history): starts from a database with the old single note. Run: npm test
+// The project note (conflict protection, history) and where tickets were left off: starts from a database with the old single note. Run: npm test
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
@@ -9,7 +9,7 @@ import path from "node:path";
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "cairn-handoff-"));
 
 /* eslint-disable @typescript-eslint/no-require-imports */
-// An install from before the blocks: the table is missing, the note is in projects.handoff.
+// An install from before the versions: the table is missing, the note is in projects.handoff.
 {
   const { db } = require("../src/db") as typeof import("../src/db");
   db.exec(`
@@ -26,29 +26,28 @@ process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "cairn-handoff-"));
 const { ServiceError, service } = require("../src/service") as typeof import("../src/service");
 const { projectsRepo } = require("../src/repositories/projects") as typeof import("../src/repositories/projects");
 const { handoffsRepo } = require("../src/repositories/handoffs") as typeof import("../src/repositories/handoffs");
+const { activityRepo } = require("../src/repositories/activity") as typeof import("../src/repositories/activity");
 
 const idOf = (key: string) => projectsRepo.findByKey(key)!.id;
-const threads = (key: string) => handoffsRepo.blocks(idOf(key)).map((b) => b.thread);
 
 describe("migration", () => {
-  it("imports the old note and its earlier versions as the shared block", () => {
+  it("imports the old note with its earlier versions", () => {
     assert.deepEqual(handoffsRepo.history(idOf("OLD")).map((v) => v.body), ["second", "first"]);
-    assert.deepEqual(handoffsRepo.blocks(idOf("OLD")).map((b) => [b.thread, b.body]), [["", "second"]]);
+    assert.equal(service.projectStatus("OLD").handoff!.body, "second");
   });
 
   it("keeps a cleared note cleared", () => {
-    assert.deepEqual(handoffsRepo.blocks(idOf("EMPTY")), []);
+    assert.equal(service.projectStatus("EMPTY").handoff, null);
     assert.equal(handoffsRepo.history(idOf("EMPTY")).length, 2);
   });
 });
 
-describe("handoff blocks", () => {
+describe("project note", () => {
   projectsRepo.create({ key: "HO", name: "Handoff" });
-  projectsRepo.create({ key: "HOTWO", name: "Other" });
 
   it("refuses a second session that did not read the note, and returns the text", () => {
-    const { block } = service.setHandoff("HO", { text: "from A" }, "a");
-    for (const base of [undefined, block!.version - 1]) {
+    const { note } = service.setHandoff("HO", { text: "from A" }, "a");
+    for (const base of [undefined, note!.version - 1]) {
       assert.throws(
         () => service.setHandoff("HO", { text: "from B", base }, "b"),
         (e) => e instanceof ServiceError && e.code === "handoff_conflict" && e.status === 409 && e.message.includes("from A")
@@ -57,42 +56,60 @@ describe("handoff blocks", () => {
     // Clearing is a write too.
     assert.throws(() => service.setHandoff("HO", { text: "" }, "b"), ServiceError);
     assert.equal(projectsRepo.findByKey("HO")!.handoff, "from A");
-    const merged = service.setHandoff("HO", { text: "from A and B", base: block!.version }, "b");
-    assert.equal(merged.block!.body, "from A and B");
-  });
-
-  it("keeps threads apart and drops the block of a closed ticket", () => {
-    const one = service.createTicket({ project: "HO", title: "one" }, "a");
-    const two = service.createTicket({ project: "HO", title: "two" }, "a");
-    service.setHandoff("HO", { text: "work on one", thread: "ho-1" }, "a");
-    service.setHandoff("HO", { text: "work on two", thread: two.key }, "b");
-    service.setHandoff("HO", { text: "on a branch", thread: "fix/x" }, "c");
-    assert.deepEqual(threads("HO"), ["", "fix/x", two.key, one.key]);
-    service.updateTicket(one.key, { status: "ready" }, "a");
-    assert.ok(threads("HO").includes(one.key));
-    service.updateTicket(one.key, { status: "done" }, "a");
-    service.reorder("dropped", [two.id], "ui");
-    assert.deepEqual(threads("HO"), ["", "fix/x"]);
-    assert.ok(!projectsRepo.findByKey("HO")!.handoff!.includes("work on"));
+    const merged = service.setHandoff("HO", { text: "from A and B", base: note!.version }, "b");
+    assert.equal(merged.note!.body, "from A and B");
   });
 
   it("restores an earlier version, under the same conflict rule", () => {
-    const history = handoffsRepo.history(idOf("HO"), "HO-0001");
-    assert.deepEqual(history.map((v) => v.body), [null, "work on one"]);
-    service.restoreHandoff("HO", history[1].version, undefined, "ui");
-    assert.ok(threads("HO").includes("HO-0001"));
-    const shared = handoffsRepo.history(idOf("HO"), "");
-    assert.throws(() => service.restoreHandoff("HO", shared[1].version, undefined, "ui"), ServiceError);
-    service.restoreHandoff("HO", shared[1].version, shared[0].version, "ui");
-    assert.equal(handoffsRepo.current(idOf("HO"), "")!.body, "from A");
-    assert.throws(() => service.restoreHandoff("HOTWO", shared[1].version, undefined, "ui"), ServiceError);
+    const [now, before] = handoffsRepo.history(idOf("HO"));
+    assert.throws(() => service.restoreHandoff("HO", before.version, undefined, "ui"), ServiceError);
+    service.restoreHandoff("HO", before.version, now.version, "ui");
+    assert.equal(projectsRepo.findByKey("HO")!.handoff, "from A");
+    assert.throws(() => service.restoreHandoff("OLD", before.version, undefined, "ui"), ServiceError);
+  });
+});
+
+describe("where tickets were left off", () => {
+  projectsRepo.create({ key: "LO", name: "Left off" });
+  projectsRepo.create({ key: "LOTWO", name: "Other" });
+  const leftOff = (key: string) => service.projectStatus(key).left_off.map((a) => [a.ticket_key, a.body]);
+  const comment = (ticket: string, body: string, author = "a") => service.log({ ticket }, { body, kind: "session" }, author);
+
+  it("keeps parallel sessions apart and shows only the latest session comment", () => {
+    const one = service.createTicket({ project: "LO", title: "one", status: "working" }, "a");
+    const two = service.createTicket({ project: "LO", title: "two", status: "working" }, "b");
+    comment(one.key, "one: first");
+    comment(two.key, "two", "b");
+    comment(one.key, "one: second");
+    service.log({ ticket: one.key }, { body: "just a note" }, "a");
+    assert.deepEqual(leftOff("LO"), [[one.key, "one: second"], [two.key, "two"]]);
+    // Finished tickets leave the list, their comments stay on them.
+    service.updateTicket(one.key, { status: "ready" }, "a");
+    service.updateTicket(two.key, { status: "done" }, "b");
+    assert.deepEqual(leftOff("LO"), []);
+    assert.equal(activityRepo.leftOff(one.id)!.body, "one: second");
   });
 
-  it("moves the block with its ticket", () => {
-    const t = service.createTicket({ project: "HO", title: "mover" }, "a");
-    service.setHandoff("HO", { text: "moving", thread: t.key }, "a");
-    const moved = service.moveTicket(t.key, "HOTWO", "a");
-    assert.ok(!threads("HO").includes(t.key));
-    assert.deepEqual(threads("HOTWO"), [moved.key]);
+  it("goes with a moved ticket", () => {
+    const t = service.createTicket({ project: "LO", title: "mover" }, "a");
+    comment(t.key, "moving");
+    const moved = service.moveTicket(t.key, "LOTWO", "a");
+    assert.deepEqual(leftOff("LO"), []);
+    assert.deepEqual(leftOff("LOTWO"), [[moved.key, "moving"]]);
+  });
+
+  it("warns only while a session may still be on the ticket", () => {
+    const { key } = service.createTicket({ project: "LO", title: "busy" }, "a");
+    const inUse = (author: string) => service.startTicket(key, author).in_use !== null;
+    assert.equal(inUse("a"), false);
+    assert.equal(inUse("b"), true);
+    comment(key, "stopped here");
+    assert.equal(inUse("b"), false);
+    assert.equal(inUse("a"), true);
+    // Dragged to Working by the user: no session has it yet.
+    service.updateTicket(key, { status: "todo" }, "ui");
+    service.updateTicket(key, { status: "working" }, "ui");
+    assert.equal(inUse("a"), false);
+    assert.equal(inUse("b"), true);
   });
 });

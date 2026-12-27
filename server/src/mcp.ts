@@ -12,12 +12,10 @@ import type { Ticket } from "./repositories/tickets";
 import {
   ServiceError,
   guardGeneralProject,
-  normalizeThread,
   prepareRemotes,
   requireProject,
   requireTicket,
   service,
-  threadLabel,
 } from "./service";
 import { PROJECT_KEY_RE } from "./domain";
 import { APP_NAME, APP_VERSION } from "./version";
@@ -55,7 +53,7 @@ Priority: 1 is the most urgent (P1), 2 important (P2), 3 normal (P3, the default
 The old 0 is still accepted and means 1.
 
 Workflow:
-1. Start of work in a repo: project_status with the git remote (handoff note, working tickets, top todo).
+1. Start of work in a repo: project_status with the git remote (project note, where tickets were left off, top todo).
 2. Every piece of real work (code, config or docs change the user asked for, including small extra requests) must have
    a ticket, so the user sees every change on the board: before changing things, start_ticket on the open ticket that
    covers it, or create_ticket with status working if there is none (do not ask first). One ticket per change the user
@@ -71,13 +69,17 @@ Workflow:
    "test" if the user still has to check it by hand, "ready" once it is verified and merged into dev in a repo that
    ships via release branches (has a dev branch / CHANGELOG [Unreleased]), "done" otherwise. Abandoned -> "dropped".
 5. After a release is tagged: release_tickets with the version; every ready ticket of the project becomes done.
-6. Before ending a session with real work in a repo, call set_handoff with thread = the ticket key (or branch) you worked
-   on: what was done, where it stopped, the very next step, gotchas. Each thread has its own block, so parallel sessions
-   do not touch each other's. Standing facts about the project (how to run it, gotchas, open decisions) go into the
-   shared block (no thread). Replacing a block that has text needs base = its version from project_status; on
-   handoff_conflict nothing was saved: merge your text into the returned one and save again. Closing a ticket (done,
-   dropped) removes its block; clear a finished branch's block with an empty text. Nothing is lost: handoff_history has
-   every earlier version.`;
+6. Before ending a session with real work (or when it has to stop), leave a comment on the ticket: log_work with kind
+   session: what was done, where it stopped, the very next step, gotchas. The latest one is shown on top of the ticket,
+   in start_ticket and in project_status, so the next session can go on from it. Comments never overwrite each other.
+   One session has one main ticket, but may touch others: every ticket it touched that is still open gets its own short
+   comment. complete_ticket's summary already is such a comment, do not write it twice.
+   Bigger work or a release: one parent ticket with subtasks instead of a list of tickets in a note.
+7. The project note (set_handoff) is only 1-3 lines that belong to no single ticket: what the project is heading for
+   now, with the parent ticket's key, and standing gotchas. Most sessions do not touch it. Replacing it needs base = its
+   version from project_status; on handoff_conflict nothing was saved. handoff_history has every earlier version.
+8. If start_ticket warns that a ticket is in use, another session may be working on it: tell the user and ask before
+   you go on, unless it was you who started it.`;
 
 const PRIO = (p: number) => `P${p}`;
 
@@ -104,10 +106,22 @@ function ticketBlock(t: Ticket): string {
   return lines.join("\n");
 }
 
+/** One line, cut with a visible mark. */
+function snippet(s: string, max: number): string {
+  const line = s.replace(/\s+/g, " ").trim();
+  return line.length > max ? `${line.slice(0, max)}…` : line;
+}
+
+/** The latest session comment in full: what the next session continues from. */
+function leftOffBlock(t: Ticket): string {
+  const a = activityRepo.leftOff(t.id);
+  return a ? `\n## Where it was left off (${a.created_at} UTC, ${a.author})\n${a.body}` : "";
+}
+
 function activityLine(a: Activity): string {
   const where = a.ticket_key ? `${a.ticket_key} ` : "";
   const commit = a.meta && typeof a.meta.commit === "string" ? ` (commit ${a.meta.commit})` : "";
-  const body = (a.body ?? "").replace(/\s+/g, " ").slice(0, 400);
+  const body = snippet(a.body ?? "", 400);
   return `- ${a.created_at} UTC [${a.kind}] ${where}${a.author}: ${body}${commit}`;
 }
 
@@ -250,7 +264,7 @@ function buildServer(author: string): McpServer {
     {
       title: "Where did I leave off?",
       description:
-        "Where things were left off in a project: handoff note, working/blocked/test/ready tickets, top todo and backlog, recently done, recent activity, and the general project's top open tickets. Call this first when starting work in a repo. project = output of git remote get-url origin (preferred), a project key, or \"*\" for the general project.",
+        "Where things were left off in a project: project note, the latest session comment of unfinished tickets, working/blocked/test/ready tickets, top todo and backlog, recently done, recent activity, and the general project's top open tickets. Call this first when starting work in a repo. project = output of git remote get-url origin (preferred), a project key, or \"*\" for the general project.",
       inputSchema: { project: z.string() },
     },
     (({ project }) => {
@@ -270,12 +284,17 @@ function buildServer(author: string): McpServer {
         `# ${p.key}: ${p.name}`,
         `Matched project: ${p.key} (${via ? VIA[via] : "?"}) · remote: ${p.remotes.length ? p.remotes.join(", ") : "none registered"}`,
         "",
-        "## Handoff (where I left off), one block per thread",
-        s.handoffs.length
-          ? s.handoffs
-              .map((b) => `### [${threadLabel(b.thread)}] version ${b.version} · ${b.created_at} UTC, ${b.author}\n${b.body}`)
-              .join("\n\n")
-          : "(no handoff note yet)",
+        s.handoff
+          ? `## Project note · version ${s.handoff.version} · ${s.handoff.created_at} UTC, ${s.handoff.author}\n${s.handoff.body}`
+          : "## Project note\n(none)",
+        "",
+        "## Where tickets were left off (latest session comments, get_ticket has the full text)",
+        s.left_off.length
+          ? s.left_off
+              .slice(0, 10)
+              .map((a) => `- ${a.ticket_key} ${a.ticket_title} · ${a.created_at} UTC, ${a.author}: ${snippet(a.body ?? "", 500)}`)
+              .join("\n") + (s.left_off.length > 10 ? `\n(${s.left_off.length - 10} older ones not listed)` : "")
+          : "(none)",
         "",
         sec("Working", s.working),
         sec("Blocked", s.blocked),
@@ -340,7 +359,7 @@ function buildServer(author: string): McpServer {
     "get_ticket",
     {
       title: "Ticket details",
-      description: "Full ticket: fields, description, subtasks and the complete activity log.",
+      description: "Full ticket: fields, description, where it was left off (latest session comment), subtasks and the activity log.",
       inputSchema: { key: z.string().describe("e.g. SHOP-0012 or shop-12") },
     },
     (({ key }) => {
@@ -349,6 +368,7 @@ function buildServer(author: string): McpServer {
       const log = activityRepo.list({ ticketId: t.id, limit: 200 }).reverse();
       return [
         ticketBlock(t),
+        leftOffBlock(t),
         subs.length ? `\n## Subtasks\n${subs.map(ticketLine).join("\n")}` : "",
         `\n## Activity\n${log.length ? log.map(activityLine).join("\n") : "(empty)"}`,
       ].join("\n");
@@ -426,12 +446,15 @@ function buildServer(author: string): McpServer {
     "start_ticket",
     {
       title: "Start ticket",
-      description: "Move a ticket to working and get its details plus a suggested git branch name.",
+      description: "Move a ticket to working and get its details, where it was left off, and a suggested git branch name. Warns when another session may already be working on it.",
       inputSchema: { key: z.string() },
     },
     (({ key }) => {
-      const t = service.updateTicket(key, { status: "working" }, author);
-      return `${ticketBlock(t)}\n\nSuggested branch: ${branchName(t)}`;
+      const { ticket: t, in_use } = service.startTicket(key, author);
+      const warning = in_use
+        ? `WARNING: ${t.key} is already in use: it was started and no session comment was left since. Last entry: ${in_use.created_at} UTC, ${in_use.author} (now: ${new Date().toISOString().slice(0, 19).replace("T", " ")} UTC). Another session may be working on it. Unless that was you, tell the user and ask before you go on.\n\n`
+        : "";
+      return `${warning}${ticketBlock(t)}\n${leftOffBlock(t)}\n\nSuggested branch: ${branchName(t)}`;
     })
   );
 
@@ -440,7 +463,7 @@ function buildServer(author: string): McpServer {
     {
       title: "Log work",
       description:
-        "Record progress on a ticket (preferred) or on a whole project. kind: note (default), session (summary of a work session), decision (a choice and its reason), commit (pass the sha in commit).",
+        "Record progress on a ticket (preferred) or on a whole project. kind: note (default), session (what was done, where it stopped, the next step; the latest one is shown on top of the ticket as where it was left off), decision (a choice and its reason), commit (pass the sha in commit).",
       inputSchema: {
         ticket: z.string().optional().describe("ticket key"),
         project: z.string().optional().describe("project key or git remote, when not about one ticket"),
@@ -497,74 +520,66 @@ function buildServer(author: string): McpServer {
   tool(
     "set_handoff",
     {
-      title: "Set handoff note",
+      title: "Set project note",
       description:
-        "Save one block of the project's where-I-left-off note; the other blocks stay as they are. Call at the end of every session: what was done, where it stopped, the next concrete step, open questions/gotchas. Markdown, keep it short. An empty text clears the block. If the block already has text, base must be its current version, otherwise nothing is saved and the current text is returned for merging.",
+        "Replace the project note: 1-3 lines that belong to no single ticket (what the project is heading for now, standing gotchas). Where a ticket was left off does not go here but on the ticket: log_work with kind session. An empty text clears the note. If the note already has text, base must be its current version, otherwise nothing is saved and the current text is returned.",
       inputSchema: {
         project: z.string(),
         text: z.string(),
-        thread: z
-          .string()
-          .max(120)
-          .optional()
-          .describe("ticket key (preferred) or branch you worked on; omit for the shared block with the project's standing facts"),
         base: z
           .number()
           .int()
           .optional()
-          .describe("version of the block your text is based on, from project_status or your last save; not needed for a new block"),
+          .describe("version of the note your text is based on, from project_status or your last save; not needed while the note is empty"),
       },
     },
-    (({ project, text: body, thread, base }) => {
-      const { project: p, block } = service.setHandoff(project, { text: body, thread, base }, author);
-      const name = `${p.key} [${threadLabel(normalizeThread(thread))}]`;
-      return block?.body ? `Handoff block saved: ${name}, version ${block.version}.` : `Handoff block is empty: ${name}.`;
+    (({ project, text: body, base }) => {
+      const { project: p, note } = service.setHandoff(project, { text: body, base }, author);
+      return note?.body ? `Project note saved: ${p.key}, version ${note.version}.` : `The project note of ${p.key} is empty.`;
     })
   );
 
   tool(
     "handoff_history",
     {
-      title: "Handoff history",
-      description:
-        "Earlier versions of a project's handoff blocks, newest first. With version: the full text of that one. thread narrows the list (\"shared\" = the shared block).",
+      title: "Project note history",
+      description: "Earlier versions of a project's note, newest first. With version: the full text of that one.",
       inputSchema: {
         project: z.string(),
-        thread: z.string().optional(),
         version: z.number().int().optional(),
         limit: z.number().int().min(1).max(200).optional(),
       },
     },
-    (({ project, thread, version, limit }) => {
+    (({ project, version, limit }) => {
       const p = requireProject(project);
       if (version !== undefined) {
         const v = handoffsRepo.find(p.id, version);
-        if (!v) throw new ServiceError("handoff_not_found", `${p.key} has no handoff version ${version}.`, 404);
-        return `# ${p.key} [${threadLabel(v.thread)}] version ${v.version} · ${v.created_at} UTC, ${v.author}\n${v.body ?? "(cleared)"}`;
+        if (!v) throw new ServiceError("handoff_not_found", `${p.key} has no note version ${version}.`, 404);
+        return `# ${p.key} note, version ${v.version} · ${v.created_at} UTC, ${v.author}\n${v.body ?? "(cleared)"}`;
       }
-      const list = handoffsRepo.history(p.id, thread === undefined ? undefined : normalizeThread(thread), limit ?? 30);
+      const list = handoffsRepo.history(p.id, limit ?? 30);
       return list.length
         ? list
             .map((v) => {
-              const body = v.body === null ? "(cleared)" : `${v.body.length} chars: ${v.body.replace(/\s+/g, " ").slice(0, 120)}`;
-              return `- version ${v.version} [${threadLabel(v.thread)}] ${v.created_at} UTC ${v.author}: ${body}`;
+              const body = v.body === null ? "(cleared)" : `${v.body.length} chars: ${snippet(v.body, 120)}`;
+              return `- version ${v.version} · ${v.created_at} UTC ${v.author}: ${body}`;
             })
             .join("\n")
-        : "No handoff versions.";
+        : "No earlier versions.";
     })
   );
 
   tool(
     "restore_handoff",
     {
-      title: "Restore handoff version",
+      title: "Restore project note",
       description:
-        "Make an earlier version (from handoff_history) the current text of its block again. If the block has text now, base must be its current version, as with set_handoff.",
+        "Make an earlier version (from handoff_history) the current project note again. If the note has text now, base must be its current version, as with set_handoff.",
       inputSchema: { project: z.string(), version: z.number().int(), base: z.number().int().optional() },
     },
     (({ project, version, base }) => {
-      const { project: p, block } = service.restoreHandoff(project, version, base, author);
-      return `Restored: ${p.key} [${threadLabel(block!.thread)}] has the text of version ${version} again, now version ${block!.version}.`;
+      const { project: p, note } = service.restoreHandoff(project, version, base, author);
+      return `Restored: the note of ${p.key} has the text of version ${version} again, now version ${note!.version}.`;
     })
   );
 

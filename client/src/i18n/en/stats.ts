@@ -7,7 +7,7 @@ export const stats = {
   workingNow: "{n} being worked on",
   doneTickets: "Done tickets",
   share: "{n}% of all tickets",
-  handoffChars: "Characters in handoffs",
+  handoffChars: "Characters in project notes",
 
   activity: "Activity",
   lastYear: "{n} log entries in the last 12 months",

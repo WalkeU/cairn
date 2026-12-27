@@ -8,7 +8,7 @@ export const stats: Dict["stats"] = {
   workingNow: "{n} van épp munkában",
   doneTickets: "Kész jegyek",
   share: "az összes jegy {n}%-a",
-  handoffChars: "Karakter a Hol tartok jegyzetekben",
+  handoffChars: "Karakter a projektjegyzetekben",
 
   activity: "Aktivitás",
   lastYear: "{n} naplóbejegyzés az elmúlt 12 hónapban",

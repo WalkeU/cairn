@@ -21,7 +21,7 @@ A self-hosted ticket tracker for one person (or a small team) working across man
 
 ## Why Cairn?
 
-When you jump between ten repos, the hard part is not the code. It is remembering where you left off. Cairn gives every repo keyed tickets, a short "where I left off" note and an activity log, all on one board. Your AI agents use the same board through MCP: they find the right project from the git remote, open a ticket before they change things, log decisions and leave a handoff note when they stop. You see everything they did, in one place.
+When you jump between ten repos, the hard part is not the code. It is remembering where you left off. Cairn gives every repo keyed tickets, a short "where I left off" note and an activity log, all on one board. Your AI agents use the same board through MCP: they find the right project from the git remote, open a ticket before they change things, log decisions and leave a comment on the ticket when they stop. You see everything they did, in one place.
 
 ## Features
 
@@ -33,7 +33,8 @@ When you jump between ten repos, the hard part is not the code. It is rememberin
 - Optional tags (off by default).
 
 **Where you left off**
-- A handoff note per project, written at the end of each session: one block per thread of work, protected from parallel sessions overwriting each other, with every earlier version kept.
+- Where you left off is a comment on the ticket, shown on top of it and listed on the project page, so parallel sessions never overwrite each other.
+- A short project note for what belongs to no single ticket, protected from conflicting saves, with every earlier version kept.
 - A statistics page: activity heatmap, tickets by status, text length per project.
 - An activity log for every ticket and project: notes, decisions, session summaries, commits and status changes.
 - An overview of all projects, showing what is in progress, what is blocked and what you have not touched for a while.
