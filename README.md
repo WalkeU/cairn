@@ -30,6 +30,7 @@ When you jump between ten repos, the hard part is not the code. It is rememberin
 - One Kanban board across all projects, with drag and drop and filters kept in the URL (`/board?p=SHOP,BLOG&prio=1,2&type=bug&q=login`).
 - Columns that follow a git release flow, a separate Backlog tab, and automatic archiving of Done tickets after N days.
 - A built-in general project (`GENERAL`) for work that spans several repos. Tickets can move between projects, and old keys keep working.
+- Reminders and deadlines on tickets: "look at this again in a week", "finish by Friday", "before the next release", one-time or repeating. What is due pops up in the UI, and your agents bring it up when they start work.
 - Optional tags (off by default).
 
 **Where you left off**
@@ -40,7 +41,7 @@ When you jump between ten repos, the hard part is not the code. It is rememberin
 - An overview of all projects, showing what is in progress, what is blocked and what you have not touched for a while.
 
 **Built for agents**
-- An MCP endpoint (`POST /mcp`) with 16 tools, so Claude Code, Codex and other MCP clients read and write the same board.
+- An MCP endpoint (`POST /mcp`) with 17 tools, so Claude Code, Codex and other MCP clients read and write the same board.
 - Projects are identified by `git remote get-url origin`, so it works from any clone, worktree or machine.
 - One API token per agent; the token name becomes the author in the log.
 

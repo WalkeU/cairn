@@ -2,6 +2,7 @@ import { forwardRef, useState } from "react";
 import { PRIORITIES, TYPES, type Project, type Tag } from "../types";
 import type { Filters } from "../hooks/useFilters";
 import { Chip } from "./Badges";
+import { BellIcon } from "./Schedule";
 import { t } from "../i18n";
 
 function toggle<T>(list: T[], v: T): T[] {
@@ -78,6 +79,11 @@ export const FilterBar = forwardRef<
           </Chip>
         ))}
       </div>
+
+      <Chip active={filters.dated} title={t("schedule.filterTitle")} onClick={() => update({ dated: !filters.dated })}>
+        <BellIcon />
+        {t("schedule.filter")}
+      </Chip>
 
       {tags.length > 0 && (
         <>

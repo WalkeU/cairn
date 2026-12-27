@@ -18,6 +18,7 @@ import { handoffsRepo, type HandoffVersion } from "./repositories/handoffs";
 import { projectsRepo, type ProjectWithStats } from "./repositories/projects";
 import { tagsRepo } from "./repositories/tags";
 import { settingsRepo } from "./repositories/settings";
+import { addDays, describe, nextOccurrence, type SchedulePatch } from "./schedule";
 import { cleanRemotes, normalizeRemote } from "./remotes";
 import { ticketsRepo, type Ticket, type TicketFilter } from "./repositories/tickets";
 
@@ -118,6 +119,47 @@ function statusLine(from: Status, to: Status) {
   return `${STATUS_LABELS[from]} → ${STATUS_LABELS[to]}`;
 }
 
+/** Stores changed dates on a ticket and logs them. Call inside the transaction of the change. */
+function applySchedule(ticketId: number, patch: SchedulePatch, author: string) {
+  const t = ticketsRepo.findById(ticketId)!;
+  const next = {
+    due_on: patch.due_on !== undefined ? patch.due_on : t.due_on,
+    due_release: patch.due_release ?? t.due_release,
+    remind_on: patch.remind_on !== undefined ? patch.remind_on : t.remind_on,
+    remind_repeat: patch.remind_repeat !== undefined ? patch.remind_repeat : t.remind_repeat,
+  };
+  if (!next.remind_on) {
+    if (patch.remind_repeat) {
+      throw new ServiceError("repeat_without_day", "A repeating reminder needs its first day (remind_on).");
+    }
+    next.remind_repeat = null;
+  }
+  const dayChanged = next.remind_on !== t.remind_on;
+  const dueChanged = next.due_on !== t.due_on;
+  if (!dayChanged && !dueChanged && next.due_release === t.due_release && next.remind_repeat === t.remind_repeat) return;
+  if (service.isClosed(t.status) && ((patch.remind_on && dayChanged) || (patch.due_on && dueChanged) || (patch.due_release && !t.due_release))) {
+    throw new ServiceError(
+      "ticket_closed",
+      `${t.key} is closed, so its dates would never come up. Reopen it, or create a follow-up ticket with the date.`,
+      409
+    );
+  }
+  ticketsRepo.setSchedule(ticketId, {
+    ...next,
+    remind_anchor: dayChanged ? next.remind_on : t.remind_anchor,
+    snoozed_until: dayChanged || dueChanged ? null : t.snoozed_until,
+    dates_by: author,
+  });
+  activityRepo.add({
+    project_id: t.project_id,
+    ticket_id: t.id,
+    kind: "note",
+    body: `Dates: ${describe(next) || "none"}`,
+    author,
+    meta: { dates: true },
+  });
+}
+
 export const service = {
   createTicket(
     input: {
@@ -130,7 +172,7 @@ export const service = {
       parent?: string | null;
       tag_ids?: number[];
       tags?: string[];
-    },
+    } & SchedulePatch,
     author: string
   ): Ticket {
     const project = requireProject(input.project);
@@ -156,6 +198,7 @@ export const service = {
         body: ticket.title,
         author,
       });
+      applySchedule(ticket.id, input, author);
       return ticketsRepo.findById(ticket.id)!;
     })();
   },
@@ -171,7 +214,7 @@ export const service = {
       parent?: string | null;
       tag_ids?: number[];
       tags?: string[];
-    },
+    } & SchedulePatch,
     author: string
   ): Ticket {
     const existing = requireTicket(key);
@@ -201,8 +244,41 @@ export const service = {
           meta: { from: existing.status, to: updated.status },
         });
       }
+      applySchedule(existing.id, patch, author);
       return ticketsRepo.findById(existing.id)!;
     })();
+  },
+
+  /**
+   * Answers an alert. "done": the reminder was dealt with, so a one-time one is cleared and a repeating
+   * one goes to its next day. "snooze": no alert until the given day (default tomorrow); the dates stay.
+   */
+  answerReminder(key: string, answer: { action: "done" } | { action: "snooze"; until?: string }, author: string): Ticket {
+    const t = requireTicket(key);
+    const { today, alertDay } = settingsRepo.clock();
+    let body: string;
+    if (answer.action === "snooze") {
+      const until = answer.until ?? addDays(today, 1);
+      if (until <= today) throw new ServiceError("snooze_past", `The new day must be after today (${today}).`);
+      if (!t.remind_on && !t.due_on) throw new ServiceError("no_reminder", `${t.key} has no reminder or deadline.`, 409);
+      ticketsRepo.setSchedule(t.id, { snoozed_until: until });
+      body = `Snoozed until ${until}`;
+    } else {
+      if (!t.remind_on) {
+        throw new ServiceError(
+          "no_reminder",
+          `${t.key} has no reminder. A deadline goes away when the ticket is closed or its date is changed.`,
+          409
+        );
+      }
+      const next = t.remind_repeat
+        ? nextOccurrence(t.remind_anchor ?? t.remind_on, t.remind_repeat, t.remind_on > alertDay ? t.remind_on : alertDay)
+        : null;
+      ticketsRepo.setSchedule(t.id, { remind_on: next, snoozed_until: null });
+      body = `Reminder done (${t.remind_on})${next ? `, next: ${next}` : ""}`;
+    }
+    activityRepo.add({ project_id: t.project_id, ticket_id: t.id, kind: "note", body, author, meta: { dates: true } });
+    return ticketsRepo.findById(t.id)!;
   },
 
   /**
@@ -399,8 +475,14 @@ export const service = {
       .list({ projectIds: [project.id], statuses: ["done"], includeArchivedProjects: true })
       .sort((a, b) => (b.done_at ?? "").localeCompare(a.done_at ?? ""))
       .slice(0, 5);
+    const dated = ticketsRepo.list({ dated: true }).filter((t) => t.alerts.length);
     return {
       project,
+      today: settingsRepo.clock().today,
+      /** Reminders and deadlines that are due now, in this project and in the others. */
+      alerts: open.filter((t) => t.alerts.length),
+      alerts_elsewhere: dated.filter((t) => t.project_id !== project.id),
+      before_release: open.filter((t) => t.due_release),
       handoff: note?.body ? note : null,
       // Ready tickets are finished, they only wait for the release.
       left_off: activityRepo.leftOffByProject(project.id, ["working", "blocked", "test", "todo", "backlog"]),

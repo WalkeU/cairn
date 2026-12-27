@@ -53,11 +53,12 @@ curl -H "Authorization: Bearer $CAIRN_TOKEN" http://localhost:3000/api/projects
 
 | Method | Path | Description |
 |---|---|---|
-| `GET` | `/api/tickets` | List tickets. Filters (comma-separated): `project`, `status`, `type`, `priority`, `tag` (ids), plus `q` (free text) and `limit`. |
-| `POST` | `/api/tickets` | Create: `project`, `title`, optional `description`, `status`, `priority`, `type`, `parent`, `tags`. |
+| `GET` | `/api/tickets` | List tickets. Filters (comma-separated): `project`, `status`, `type`, `priority`, `tag` (ids), plus `dated=1` (only with a reminder or deadline), `q` (free text) and `limit`. |
+| `POST` | `/api/tickets` | Create: `project`, `title`, optional `description`, `status`, `priority`, `type`, `parent`, `tags`, `remind_on`, `remind_repeat` (`daily`, `weekly`, `monthly`), `due_on`, `due_release`. Days are `YYYY-MM-DD`. |
 | `GET` | `/api/tickets/:key` | One ticket with its latest session comment (`left_off`), activity log and subtasks. |
-| `PATCH` | `/api/tickets/:key` | Update any of `title`, `description`, `status`, `priority`, `type`, `parent`, `tags`. |
+| `PATCH` | `/api/tickets/:key` | Update any of `title`, `description`, `status`, `priority`, `type`, `parent`, `tags` and the date fields (`null` removes a day). |
 | `DELETE` | `/api/tickets/:key` | Delete a ticket. |
+| `POST` | `/api/tickets/:key/reminder` | Answer what is due: `{ "action": "done" }` or `{ "action": "snooze", "until": "2027-01-10" }` (default tomorrow). |
 | `POST` | `/api/tickets/:key/move` | Move to another project: `{ "project": "BLOG" }`. The old key keeps working. |
 | `POST` | `/api/tickets/:key/activity` | Add a log entry: `{ "body": "...", "kind": "note" \| "session" \| "decision" \| "commit", "commit": "sha" }`. |
 | `PATCH` | `/api/tickets/reorder` | Set the order within a column: `{ "status": "todo", "orderedIds": [3, 1, 2] }`. Used by drag and drop. |
@@ -80,7 +81,7 @@ curl -H "Authorization: Bearer $CAIRN_TOKEN" http://localhost:3000/api/projects
 | Method | Path | Description |
 |---|---|---|
 | `GET` | `/api/settings` | Board settings. |
-| `PUT` | `/api/settings` | Update `done_archive_days` (1-365), `tags_enabled`, `board_columns` (`"fit"`, `"auto"` or 2-6). |
+| `PUT` | `/api/settings` | Update `done_archive_days` (1-365), `tags_enabled`, `board_columns` (`"fit"`, `"auto"` or 2-6), `reminder_hour` (0-23), `time_zone` (IANA name). |
 | `GET` | `/api/tags` | List tags. |
 | `POST` | `/api/tags` | Create a tag: `{ "name": "...", "color": "#rrggbb" }`. Only while tags are enabled. |
 | `DELETE` | `/api/tags/:id` | Delete a tag. |

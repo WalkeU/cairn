@@ -18,6 +18,13 @@ export const settings: Dict["settings"] = {
   language: "Nyelv",
   languageHint: "Azonnal érvényes, és ez a böngésző megjegyzi.",
 
+  // Reminders
+  remindersTitle: "Emlékeztetők és határidők",
+  remindersHint: "Ami esedékes, arra a Cairnben felugró jelzés és az agentjeid is figyelmeztetnek. A határidő már előző nap szól.",
+  reminderHour: "Hány órától szóljon",
+  timeZone: "Időzóna: {zone}",
+  useOwnZone: "Legyen {zone}",
+
   // Copy box
   copied: "Vágólapra másolva",
   copyFailed: "Nem sikerült másolni, jelöld ki kézzel",

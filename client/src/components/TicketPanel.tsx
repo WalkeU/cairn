@@ -15,6 +15,7 @@ import {
   type Status,
   type Ticket,
 } from "../types";
+import { formatDay } from "../utils/dates";
 import { formatDateTime, timeAgo } from "../utils/format";
 import { t } from "../i18n";
 import { useEscapeToClose } from "../hooks/useEscapeToClose";
@@ -23,6 +24,7 @@ import { useToast } from "../context/ToastContext";
 import { ActivityList } from "./ActivityList";
 import { KeyBadge, StatusDot, TypeBadge } from "./Badges";
 import { ConfirmDialog } from "./ConfirmDialog";
+import { AlertActions, BellIcon, ScheduleFields, alertReason, datesBy } from "./Schedule";
 import { TagChip } from "./TagChip";
 
 const Label = ({ children }: { children: React.ReactNode }) => (
@@ -111,7 +113,7 @@ export function TicketPanel({
       const d = await api<{ ticket: Ticket }>(`/api/tickets/${ticket.key}`, { method: "PATCH", body });
       setTicket(d.ticket);
       store.upsertTicket(d.ticket);
-      if ("status" in body) load(false);
+      if (["status", "remind_on", "remind_repeat", "due_on", "due_release"].some((k) => k in body)) load(false);
     } catch (e) {
       showToast(e instanceof ApiError ? e.message : t("errors.saveFailed"), "error");
     } finally {
@@ -273,6 +275,22 @@ export function TicketPanel({
       </div>
 
       <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5">
+        {ticket.alerts.length > 0 && (
+          <section className="rounded-xl border-2 border-urgent/40 bg-surface p-3">
+            <p className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-urgent">
+              <BellIcon className="h-4 w-4" />
+              {alertReason(ticket)}
+            </p>
+            <AlertActions
+              ticket={ticket}
+              onAnswered={(tk) => {
+                setTicket(tk);
+                load(false);
+              }}
+            />
+          </section>
+        )}
+
         {leftOff && !isClosed(ticket.status) && (
           <section className="rounded-xl border-2 bg-surface p-3" style={{ borderColor: `${ticket.project_color}55` }}>
             <div className="mb-1.5 flex flex-wrap items-center gap-x-2 text-xs text-ink-500">
@@ -361,6 +379,18 @@ export function TicketPanel({
             </select>
           </div>
         </section>
+
+        {!isClosed(ticket.status) && (
+          <section>
+            <ScheduleFields value={ticket} onChange={patch} saveDelay={800} />
+            {(ticket.remind_on || ticket.due_on || ticket.due_release) && (
+              <p className="mt-1.5 text-[11px] text-ink-500">
+                {datesBy(ticket)}
+                {ticket.snoozed_until && ` · ${t("schedule.snoozedUntil", { day: formatDay(ticket.snoozed_until) })}`}
+              </p>
+            )}
+          </section>
+        )}
 
         <section>
           <Label>{t("common.project")}</Label>

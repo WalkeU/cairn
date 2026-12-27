@@ -6,6 +6,7 @@ import { NewTicketModal } from "./components/NewTicketModal";
 import { ProjectModal } from "./components/ProjectModal";
 import { CommandPalette } from "./components/CommandPalette";
 import { UiContext, isTyping, type NewTicketDefaults } from "./context/UiContext";
+import { ReminderPopup, useAlerts } from "./components/ReminderPopup";
 import { useTicketParam } from "./hooks/useTicketParam";
 import Overview from "./pages/Overview";
 import Board from "./pages/Board";
@@ -15,7 +16,9 @@ import Stats from "./pages/Stats";
 import Settings from "./pages/Settings";
 import { LoginScreen, SetupScreen } from "./pages/AuthScreens";
 import { useAuth } from "./context/AuthContext";
-import { useStore } from "./store";
+import { api } from "./api/client";
+import { store, useStore } from "./store";
+import type { Settings as SettingsData } from "./types";
 import { t } from "./i18n";
 
 function Layout() {
@@ -24,6 +27,18 @@ function Layout() {
   const [creating, setCreating] = useState<NewTicketDefaults | null>(null);
   const [creatingProject, setCreatingProject] = useState(false);
   const [palette, setPalette] = useState(false);
+  const { alerts, open: alertsOpen, show: showAlerts, close: closeAlerts } = useAlerts();
+  const { loaded, settings } = useStore();
+
+  // The server counts days in the user's time zone; the first browser tells it which one that is.
+  const zoneMissing = loaded && !settings.time_zone;
+  useEffect(() => {
+    if (!zoneMissing) return;
+    const time_zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    api<{ settings: SettingsData }>("/api/settings", { method: "PUT", body: { time_zone } })
+      .then((d) => store.setSettings(d.settings))
+      .catch(() => undefined);
+  }, [zoneMissing]);
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -54,10 +69,16 @@ function Layout() {
   return (
     <UiContext.Provider value={ui}>
       <div className="flex min-h-screen flex-col">
-        <TopBar onNew={() => setCreating({})} onPalette={() => setPalette(true)} />
+        <TopBar
+          onNew={() => setCreating({})}
+          onPalette={() => setPalette(true)}
+          alertCount={alerts.length}
+          onAlerts={alertsOpen ? closeAlerts : showAlerts}
+        />
         <Outlet />
       </div>
 
+      {alertsOpen && <ReminderPopup alerts={alerts} onClose={closeAlerts} onOpen={openTicket} />}
       {ticketKey && (
         <TicketPanel ticketKey={ticketKey} onClose={() => openTicket(null)} onOpenTicket={openTicket} />
       )}
