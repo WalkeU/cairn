@@ -21,7 +21,7 @@ let state: State = {
   projects: [],
   tickets: [],
   tags: [],
-  settings: { done_archive_days: 30, tags_enabled: false, board_columns: "auto" },
+  settings: { done_archive_days: 30, tags_enabled: false, board_columns: "auto", reminder_hour: 8, time_zone: "" },
   version: 0,
 };
 const listeners = new Set<() => void>();

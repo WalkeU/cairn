@@ -1,6 +1,7 @@
 import { Link, useLocation } from "react-router-dom";
 import { useTheme } from "../context/ThemeContext";
 import { CairnMark } from "../pages/AuthScreens";
+import { BellIcon } from "./Schedule";
 import { t } from "../i18n";
 
 function NavLink({ to, label, active }: { to: string; label: string; active: boolean }) {
@@ -18,7 +19,17 @@ function NavLink({ to, label, active }: { to: string; label: string; active: boo
   );
 }
 
-export function TopBar({ onNew, onPalette }: { onNew: () => void; onPalette: () => void }) {
+export function TopBar({
+  onNew,
+  onPalette,
+  alertCount,
+  onAlerts,
+}: {
+  onNew: () => void;
+  onPalette: () => void;
+  alertCount: number;
+  onAlerts: () => void;
+}) {
   const location = useLocation();
   const { theme, setTheme } = useTheme();
   const path = location.pathname;
@@ -46,6 +57,17 @@ export function TopBar({ onNew, onPalette }: { onNew: () => void; onPalette: () 
             {t("layout.jumpToTicket")}
             <kbd className="rounded bg-ink-100 px-1.5 py-0.5 font-mono text-[10px] text-ink-700">Ctrl K</kbd>
           </button>
+          {alertCount > 0 && (
+            <button
+              onClick={onAlerts}
+              aria-label={t("schedule.bell", { count: alertCount })}
+              title={t("schedule.bell", { count: alertCount })}
+              className="flex items-center gap-1 rounded-lg p-2 text-xs font-bold text-urgent transition hover:bg-ink-100"
+            >
+              <BellIcon className="h-4 w-4" />
+              {alertCount}
+            </button>
+          )}
           <button
             onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
             aria-label={t("layout.toggleTheme")}

@@ -19,7 +19,8 @@ import {
 } from "./service";
 import { PROJECT_KEY_RE } from "./domain";
 import { APP_NAME, APP_VERSION } from "./version";
-import { prioritySchema } from "./validation";
+import { daySchema, prioritySchema } from "./validation";
+import { REPEATS, describe } from "./schedule";
 
 const INSTRUCTIONS = `Cairn (trail markers for all your repos): a self-hosted ticket tracker across all of the user's repos.
 Ticket keys look like SHOP-0012 (project key + number).
@@ -79,14 +80,24 @@ Workflow:
    now, with the parent ticket's key, and standing gotchas. Most sessions do not touch it. Replacing it needs base = its
    version from project_status; on handoff_conflict nothing was saved. handoff_history has every earlier version.
 8. If start_ticket warns that a ticket is in use, another session may be working on it: tell the user and ask before
-   you go on, unless it was you who started it.`;
+   you go on, unless it was you who started it.
+9. Reminders and deadlines. When the user wants to come back to something ("let's look at this in a week"), or it has
+   to be finished by a day, put the date on a ticket (create_ticket or update_ticket): remind_on = look at it again
+   that day, due_on = finished by that day, due_release = before the next release, remind_repeat = daily, weekly or
+   monthly. Count relative days from the "Today" line of project_status. Only when the user asks: the UI shows them as
+   the user's own request. A look back at finished work gets its own small ticket.
+   When project_status lists something under "DUE NOW", tell the user about it in your first answer, before the other
+   work, also when it belongs to another project. Then do what they say: look at it now, or answer_reminder with done
+   (dealt with) or snooze (another day). Never answer it on your own.
+   Before cutting a release: go through the "Before the next release" tickets of project_status with the user.`;
 
 const PRIO = (p: number) => `P${p}`;
 
 function ticketLine(t: Ticket): string {
+  const dates = describe(t);
   const tags = t.tags.length ? ` [${t.tags.map((g) => g.name).join(", ")}]` : "";
   const sub = t.subtask_count ? ` (${t.subtask_done_count}/${t.subtask_count} subtasks)` : "";
-  return `- ${t.key} ${PRIO(t.priority)} ${t.type} · ${t.status}: ${t.title}${tags}${sub}`;
+  return `- ${t.key} ${PRIO(t.priority)} ${t.type} · ${t.status}: ${t.title}${tags}${sub}${dates ? ` · ${dates}` : ""}`;
 }
 
 function ticketBlock(t: Ticket): string {
@@ -97,6 +108,14 @@ function ticketBlock(t: Ticket): string {
   ];
   if (t.parent_key) lines.push(`parent: ${t.parent_key} ${t.parent_title}`);
   if (t.tags.length) lines.push(`tags: ${t.tags.map((g) => g.name).join(", ")}`);
+  const dates = describe(t);
+  if (dates) {
+    lines.push(
+      `dates: ${dates} · set by ${t.dates_by === "ui" ? "the user" : `${t.dates_by}, at the user's request`}` +
+        (t.snoozed_until ? ` · snoozed until ${t.snoozed_until}` : "") +
+        (t.alerts.length ? " · DUE NOW" : "")
+    );
+  }
   lines.push(
     `created: ${t.created_at} UTC · updated: ${t.updated_at} UTC` +
       (t.started_at ? ` · started: ${t.started_at}` : "") +
@@ -163,6 +182,15 @@ function safe<A>(fn: (args: A) => string) {
 // Accepts the pre-v0.3 names too (backlog, next, in_progress, review) for older agents.
 const statusEnum = z.preprocess(normalizeStatus, z.enum(STATUSES));
 const typeEnum = z.enum(TYPES);
+const dateFields = {
+  remind_on: daySchema.optional().describe("reminder: the day to look at it again, YYYY-MM-DD; only when the user asks"),
+  remind_repeat: z.enum(REPEATS).optional().describe("repeats the reminder, counted from remind_on"),
+  due_on: daySchema.optional().describe("deadline: the day it has to be finished by, YYYY-MM-DD; only when the user asks"),
+  due_release: z.boolean().optional().describe("it has to be finished before the project's next release; only when the user asks"),
+};
+/** In update_ticket an empty string removes the value. */
+const clearable = <S extends z.ZodTypeAny>(s: S) => z.union([s, z.literal("")]);
+const orNull = <V>(v: V | "" | undefined): V | null | undefined => (v === "" ? null : (v as V | undefined));
 // 1 (most urgent) - 4. The old most urgent value 0 is still accepted from older agents and stored as 1.
 const priority = prioritySchema.describe("1 = most urgent (P1) ... 4 = can wait (P4); 0 is accepted as 1");
 
@@ -283,7 +311,15 @@ function buildServer(author: string): McpServer {
       return [
         `# ${p.key}: ${p.name}`,
         `Matched project: ${p.key} (${via ? VIA[via] : "?"}) · remote: ${p.remotes.length ? p.remotes.join(", ") : "none registered"}`,
+        `Today: ${s.today}`,
         "",
+        s.alerts.length || s.alerts_elsewhere.length
+          ? `## DUE NOW: tell the user about these first, then ask what to do (answer_reminder: done or snooze)\n${[
+              ...s.alerts.map(ticketLine),
+              ...s.alerts_elsewhere.map((t) => `${ticketLine(t)} (other project: ${t.project_name})`),
+            ].join("\n")}\n`
+          : null,
+        s.before_release.length ? `${sec("Before the next release", s.before_release)}\n` : null,
         s.handoff
           ? `## Project note · version ${s.handoff.version} · ${s.handoff.created_at} UTC, ${s.handoff.author}\n${s.handoff.body}`
           : "## Project note\n(none)",
@@ -328,6 +364,7 @@ function buildServer(author: string): McpServer {
         priority: z.array(priority).optional(),
         type: z.array(typeEnum).optional(),
         tag: z.array(z.string()).optional().describe("tag names"),
+        dated: z.boolean().optional().describe("only tickets with a reminder or a deadline"),
         query: z.string().optional(),
         include_closed: z.boolean().optional(),
         limit: z.number().int().min(1).max(200).optional(),
@@ -348,6 +385,7 @@ function buildServer(author: string): McpServer {
           types: a.type,
           tagIds,
           query: a.query,
+          dated: a.dated,
         })
         .sort((x, y) => x.priority - y.priority || x.project_key.localeCompare(y.project_key) || x.number - y.number)
         .slice(0, a.limit ?? 50);
@@ -392,11 +430,13 @@ function buildServer(author: string): McpServer {
         type: typeEnum.optional(),
         parent: z.string().optional(),
         tags: z.array(z.string()).optional(),
+        ...dateFields,
       },
     },
     ((a) => {
       const t = service.createTicket(a, author);
-      return `Created: ${t.key} (${t.status}, ${PRIO(t.priority)}): ${t.title}`;
+      const dates = describe(t);
+      return `Created: ${t.key} (${t.status}, ${PRIO(t.priority)}): ${t.title}${dates ? ` · ${dates}` : ""}`;
     })
   );
 
@@ -405,7 +445,7 @@ function buildServer(author: string): McpServer {
     {
       title: "Update ticket",
       description:
-        "Change ticket fields. Only given fields change. tags replaces the whole tag set (only when the user asks; ignored while tags are switched off). parent: key, or empty string to detach.",
+        "Change ticket fields. Only given fields change. tags replaces the whole tag set (only when the user asks; ignored while tags are switched off). parent: key, or empty string to detach. remind_on, remind_repeat and due_on: an empty string removes them.",
       inputSchema: {
         key: z.string(),
         title: z.string().optional(),
@@ -415,11 +455,38 @@ function buildServer(author: string): McpServer {
         type: typeEnum.optional(),
         parent: z.string().optional(),
         tags: z.array(z.string()).optional(),
+        remind_on: clearable(daySchema).optional().describe(dateFields.remind_on.description!),
+        remind_repeat: clearable(z.enum(REPEATS)).optional().describe(dateFields.remind_repeat.description!),
+        due_on: clearable(daySchema).optional().describe(dateFields.due_on.description!),
+        due_release: dateFields.due_release,
       },
     },
-    (({ key, ...patch }) => {
-      const t = service.updateTicket(key, patch, author);
+    (({ key, remind_on, remind_repeat, due_on, ...patch }) => {
+      const t = service.updateTicket(
+        key,
+        { ...patch, remind_on: orNull(remind_on), remind_repeat: orNull(remind_repeat), due_on: orNull(due_on) },
+        author
+      );
       return `Updated: ${ticketLine(t).slice(2)}`;
+    })
+  );
+
+  tool(
+    "answer_reminder",
+    {
+      title: "Answer reminder",
+      description:
+        "Answer a reminder or deadline that is due, after the user said what to do. action done: the reminder was dealt with (a repeating one goes to its next day; the ticket stays as it is). action snooze: do not bring it up until the given day (default tomorrow).",
+      inputSchema: {
+        key: z.string(),
+        action: z.enum(["done", "snooze"]),
+        until: daySchema.optional().describe("snooze: the day to bring it up again, YYYY-MM-DD"),
+      },
+    },
+    (({ key, action, until }) => {
+      const t = service.answerReminder(key, { action, until }, author);
+      if (action === "snooze") return `${t.key}: snoozed until ${t.snoozed_until}.`;
+      return `${t.key}: reminder done${t.remind_on ? `, next: ${t.remind_on}` : ""}. The ticket is still ${t.status}.`;
     })
   );
 
@@ -511,9 +578,13 @@ function buildServer(author: string): McpServer {
     },
     (({ project, version }) => {
       const done = service.releaseTickets(project, version.trim(), author);
+      const missed = service.projectStatus(project).before_release;
+      const warning = missed.length
+        ? `\n\nWARNING, tell the user: these had to be finished before this release and are still open:\n${missed.map(ticketLine).join("\n")}`
+        : "";
       return done.length
-        ? `${version}: ${done.length} tickets moved to done:\n${done.map(ticketLine).join("\n")}`
-        : `${version}: no ready tickets, nothing changed.`;
+        ? `${version}: ${done.length} tickets moved to done:\n${done.map(ticketLine).join("\n")}${warning}`
+        : `${version}: no ready tickets, nothing changed.${warning}`;
     })
   );
 

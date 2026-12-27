@@ -10,6 +10,8 @@ export interface Filters {
   priorities: number[];
   types: TicketType[];
   tagIds: number[];
+  /** Only tickets with a reminder or a deadline (?dated=1). */
+  dated: boolean;
   q: string;
 }
 
@@ -24,6 +26,7 @@ export function useFilters() {
       priorities: list(params.get("prio")).map(Number),
       types: list(params.get("type")) as TicketType[],
       tagIds: list(params.get("tag")).map(Number),
+      dated: params.get("dated") === "1",
       q: params.get("q") ?? "",
     }),
     [params]
@@ -43,6 +46,7 @@ export function useFilters() {
           if (patch.priorities) put("prio", patch.priorities);
           if (patch.types) put("type", patch.types);
           if (patch.tagIds) put("tag", patch.tagIds);
+          if (patch.dated !== undefined) put("dated", patch.dated ? "1" : "");
           if (patch.q !== undefined) put("q", patch.q);
           return next;
         },
@@ -53,12 +57,13 @@ export function useFilters() {
   );
 
   const clear = useCallback(
-    () => update({ projects: [], priorities: [], types: [], tagIds: [], q: "" }),
+    () => update({ projects: [], priorities: [], types: [], tagIds: [], dated: false, q: "" }),
     [update]
   );
 
   const active =
     filters.projects.length + filters.priorities.length + filters.types.length + filters.tagIds.length > 0 ||
+    filters.dated ||
     !!filters.q;
 
   return { filters, update, clear, active };
@@ -87,6 +92,7 @@ export function applyFilters(tickets: Ticket[], f: Filters): Ticket[] {
       (f.priorities.length === 0 || f.priorities.includes(t.priority)) &&
       (f.types.length === 0 || f.types.includes(t.type)) &&
       (f.tagIds.length === 0 || t.tags.some((g) => f.tagIds.includes(g.id))) &&
+      (!f.dated || !!(t.remind_on || t.due_on || t.due_release)) &&
       matchesQuery(t, f.q)
   );
 }

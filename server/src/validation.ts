@@ -9,6 +9,7 @@ import {
   normalizePriority,
   normalizeStatus,
 } from "./domain";
+import { REPEATS, isDay, isTimeZone } from "./schedule";
 
 const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 
@@ -17,6 +18,7 @@ export const statusSchema = z.preprocess(normalizeStatus, z.enum(STATUSES));
 export const typeSchema = z.enum(TYPES);
 /** 1 (most urgent) - 4. The old most urgent value 0 is still accepted and stored as 1; anything else out of range is rejected. */
 export const prioritySchema = z.preprocess(normalizePriority, z.number().int().min(PRIORITY_MIN).max(PRIORITY_MAX));
+export const daySchema = z.string().trim().refine(isDay, "a real day as YYYY-MM-DD");
 export const activityKindSchema = z.enum(ACTIVITY_KINDS);
 
 export const createProjectSchema = z.object({
@@ -62,6 +64,10 @@ export const createTicketSchema = z.object({
   parent: z.string().trim().nullish(),
   tag_ids: z.array(z.number().int()).optional(),
   tags: z.array(z.string().trim().min(1).max(40)).optional(),
+  due_on: daySchema.nullish(),
+  due_release: z.boolean().optional(),
+  remind_on: daySchema.nullish(),
+  remind_repeat: z.enum(REPEATS).nullish(),
 });
 
 export const updateTicketSchema = z.object({
@@ -73,7 +79,16 @@ export const updateTicketSchema = z.object({
   parent: z.string().trim().nullish(),
   tag_ids: z.array(z.number().int()).optional(),
   tags: z.array(z.string().trim().min(1).max(40)).optional(),
+  due_on: daySchema.nullish(),
+  due_release: z.boolean().optional(),
+  remind_on: daySchema.nullish(),
+  remind_repeat: z.enum(REPEATS).nullish(),
 });
+
+export const answerReminderSchema = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("done") }),
+  z.object({ action: z.literal("snooze"), until: daySchema.optional() }),
+]);
 
 export const moveTicketSchema = z.object({
   project: z.string().trim().min(1).max(300),
@@ -101,4 +116,6 @@ export const updateSettingsSchema = z.object({
   board_columns: z
     .union([z.literal("fit"), z.literal("auto"), z.literal(2), z.literal(3), z.literal(4), z.literal(5), z.literal(6)])
     .optional(),
+  reminder_hour: z.number().int().min(0).max(23).optional(),
+  time_zone: z.string().refine(isTimeZone, "an IANA time zone, e.g. Europe/Budapest").optional(),
 });

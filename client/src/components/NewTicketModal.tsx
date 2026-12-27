@@ -2,10 +2,13 @@ import { FormEvent, useRef, useState } from "react";
 import { tint } from "../utils/color";
 import { api, ApiError } from "../api/client";
 import { store, useStore } from "../store";
-import { DEFAULT_PRIORITY, PRIORITIES, STATUSES, TYPES, type Status, type Ticket, type TicketType } from "../types";
+import { DEFAULT_PRIORITY, PRIORITIES, STATUSES, TYPES, isClosed, type Schedule, type Status, type Ticket, type TicketType } from "../types";
 import { useEscapeToClose } from "../hooks/useEscapeToClose";
+import { ScheduleFields } from "./Schedule";
 import { TagChip } from "./TagChip";
 import { t } from "../i18n";
+
+const NO_DATES: Schedule = { remind_on: null, remind_repeat: null, due_on: null, due_release: false };
 
 const LAST_PROJECT = "cairn-last-project";
 
@@ -71,6 +74,7 @@ export function NewTicketModal({
   const [priority, setPriority] = useState(DEFAULT_PRIORITY);
   const [type, setType] = useState<TicketType>("feature");
   const [tagIds, setTagIds] = useState<number[]>([]);
+  const [dates, setDates] = useState<Schedule>(NO_DATES);
   const [another, setAnother] = useState(false);
   const [lastCreated, setLastCreated] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -96,6 +100,7 @@ export function NewTicketModal({
           status,
           priority: q.priority ?? priority,
           type: q.type ?? type,
+          ...(isClosed(status) ? {} : { ...dates, remind_repeat: dates.remind_on ? dates.remind_repeat : null }),
           tag_ids: [...new Set([...tagIds, ...q.tagIds])],
         },
       });
@@ -109,6 +114,7 @@ export function NewTicketModal({
         setLastCreated(`${d.ticket.key} ${d.ticket.title}`);
         setTitle("");
         setDescription("");
+        setDates(NO_DATES);
         titleRef.current?.focus();
       } else {
         onCreated(d.ticket);
@@ -226,6 +232,12 @@ export function NewTicketModal({
               ))}
             </div>
           </div>
+
+          {!isClosed(status) && (
+            <div className="mb-4">
+              <ScheduleFields value={dates} onChange={(patch) => setDates((d) => ({ ...d, ...patch }))} />
+            </div>
+          )}
 
           {tags.length > 0 && (
             <div className="mb-4">

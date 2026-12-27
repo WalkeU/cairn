@@ -57,6 +57,6 @@ Read [Where to run it](installation.md#where-to-run-it) before exposing Cairn be
 
 Some options are not environment variables but live in the database and are changed in **Settings**:
 
-- **General:** UI language (English or Hungarian; stored per browser, auto-detected on first visit).
+- **General:** UI language (English or Hungarian; stored per browser, auto-detected on first visit), and the hour reminders and deadlines speak up from (default 08:00). Days are counted in the time zone of the first browser that opened Cairn; you can change it there.
 - **Board:** how many days Done tickets stay on the board before they move to the Archive tab (default 30), board column width, and whether tags are enabled (off by default).
 - **API tokens**, **Devices** (signed-in browser sessions) and **Password** when auth is on.

@@ -17,6 +17,13 @@ export const settings = {
   language: "Language",
   languageHint: "Applies immediately and is remembered in this browser.",
 
+  // Reminders
+  remindersTitle: "Reminders and deadlines",
+  remindersHint: "A popup in Cairn and your agents bring up what is due. A deadline comes up from the day before.",
+  reminderHour: "From what time of the day",
+  timeZone: "Time zone: {zone}",
+  useOwnZone: "Use {zone}",
+
   // Copy box
   copied: "Copied to clipboard",
   copyFailed: "Could not copy, select it by hand",

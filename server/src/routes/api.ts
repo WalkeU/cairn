@@ -9,6 +9,7 @@ import { statsRepo } from "../repositories/stats";
 import { tagsRepo } from "../repositories/tags";
 import { ServiceError, guardGeneralProject, prepareRemotes, requireProject, requireTicket, service } from "../service";
 import {
+  answerReminderSchema,
   createActivitySchema,
   createProjectSchema,
   createTagSchema,
@@ -165,6 +166,7 @@ apiRouter.get(
         types,
         priorities: csv(req.query.priority)?.map((p) => Number(normalizePriority(Number(p)))).filter(Number.isInteger),
         tagIds: csv(req.query.tag)?.map(Number).filter(Number.isInteger),
+        dated: req.query.dated === "1",
         query: typeof req.query.q === "string" ? req.query.q : undefined,
         limit: req.query.limit ? Number(req.query.limit) : undefined,
       }),
@@ -217,6 +219,11 @@ apiRouter.delete(
     service.deleteTicket(req.params.key);
     return { ok: true };
   })
+);
+
+apiRouter.post(
+  "/tickets/:key/reminder",
+  h((req) => ({ ticket: service.answerReminder(req.params.key, parse(answerReminderSchema, req.body), AUTHOR) }))
 );
 
 apiRouter.post(

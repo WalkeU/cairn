@@ -153,6 +153,16 @@ export default function ProjectPage() {
           <HandoffSection key={p.key} project={p} note={data.handoff} />
           <LeftOffSection key={`left-off-${p.key}`} items={data.left_off} color={p.color} onOpenTicket={openTicket} />
 
+          {data.before_release.length > 0 && (
+            <section>
+              <h3 className="mb-1 px-2 text-xs font-semibold uppercase tracking-wide text-ink-500">{t("schedule.beforeRelease")}</h3>
+              <div className="rounded-xl border border-ink-100 bg-surface p-1">
+                {data.before_release.map((tk) => (
+                  <TicketRow key={tk.id} ticket={tk} onOpen={() => openTicket(tk.key)} showProject={false} />
+                ))}
+              </div>
+            </section>
+          )}
           <Section status="working" tickets={data.working} onOpen={openTicket} />
           <Section status="blocked" tickets={data.blocked} onOpen={openTicket} />
           <Section status="test" tickets={data.test} onOpen={openTicket} />

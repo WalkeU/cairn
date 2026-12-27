@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
-import { api } from "../api/client";
-import { store, useStore } from "../store";
+import { api, ApiError } from "../api/client";
+import { refresh, store, useStore } from "../store";
 import { BOARD_STATUSES, STATUS_BY_KEY, type BoardColumns, type Settings as AppSettings } from "../types";
 import { StatusDot } from "../components/Badges";
 import { authErrorMessage, useAuth } from "../context/AuthContext";
@@ -616,6 +616,48 @@ function GeneralSection() {
   );
 }
 
+function ReminderSection() {
+  const { settings } = useStore();
+  const { showToast } = useToast();
+  const own = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  async function save(body: Partial<Pick<AppSettings, "reminder_hour" | "time_zone">>) {
+    try {
+      const d = await api<{ settings: AppSettings }>("/api/settings", { method: "PUT", body });
+      store.setSettings(d.settings);
+      showToast(t("settings.saved"));
+      refresh();
+    } catch (e) {
+      showToast(e instanceof ApiError ? e.message : t("errors.saveFailed"), "error");
+    }
+  }
+  return (
+    <Section title={t("settings.remindersTitle")} hint={t("settings.remindersHint")}>
+      <label className="flex flex-wrap items-center gap-2 text-sm text-ink-700">
+        {t("settings.reminderHour")}
+        <select
+          value={settings.reminder_hour}
+          onChange={(e) => save({ reminder_hour: Number(e.target.value) })}
+          className="rounded-lg border border-ink-100 bg-surface px-2.5 py-1.5 text-sm outline-none focus:border-brand-400"
+        >
+          {Array.from({ length: 24 }, (_, h) => (
+            <option key={h} value={h}>
+              {`${String(h).padStart(2, "0")}:00`}
+            </option>
+          ))}
+        </select>
+      </label>
+      <p className="mt-2 flex flex-wrap items-center gap-x-2 text-xs text-ink-500">
+        {t("settings.timeZone", { zone: settings.time_zone || own })}
+        {settings.time_zone && settings.time_zone !== own && (
+          <button type="button" onClick={() => save({ time_zone: own })} className="font-medium text-brand-600 hover:underline">
+            {t("settings.useOwnZone", { zone: own })}
+          </button>
+        )}
+      </p>
+    </Section>
+  );
+}
+
 /** "Cairn v0.4.0" from the public /healthz, fetched once per visit. Silent if it fails. */
 function VersionFooter() {
   const [version, setVersion] = useState<string | null>(null);
@@ -722,7 +764,12 @@ export default function Settings() {
         </nav>
 
         <div className="min-w-0 flex-1">
-          {tab === "general" && <GeneralSection />}
+          {tab === "general" && (
+            <div className="space-y-5">
+              <GeneralSection />
+              <ReminderSection />
+            </div>
+          )}
           {tab === "board" && <BoardSection onDirtyChange={setDirty} />}
           {tab === "tokens" && <TokensSection />}
           {tab === "devices" && <SessionsSection />}
